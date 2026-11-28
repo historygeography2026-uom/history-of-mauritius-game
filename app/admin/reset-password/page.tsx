@@ -451,7 +451,7 @@ export default function ResetPasswordPage() {
         <Link href="/admin">
           <Button className="kid-btn mb-4 bg-gradient-to-r from-secondary via-secondary/80 to-secondary hover:shadow-lg hover:shadow-secondary/50 text-white font-bold transition-all duration-300 hover:scale-105 px-6 py-3">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            ← Back to Admin
+            Back to Admin
           </Button>
         </Link>
 
@@ -724,7 +724,7 @@ export default function ResetPasswordPage() {
                       </div>
 
                       {/* Desktop: table (hidden below sm) */}
-                      <div className="hidden sm:block rounded-xl border border-slate-200">
+                      <div className="hidden sm:block rounded-xl border border-slate-200 overflow-x-auto">
                         <Table>
                           <TableHeader>
                             <TableRow className="bg-slate-50">
@@ -747,7 +747,7 @@ export default function ResetPasswordPage() {
                               <TableHead className="cursor-pointer hover:bg-slate-100 select-none" onClick={() => handleSort("last_seen")}>
                                 Last Seen {renderSortIcon("last_seen")}
                               </TableHead>
-                              <TableHead className="min-w-[260px]">Replace Password</TableHead>
+                              <TableHead className="min-w-[210px]">Replace Password</TableHead>
                               <TableHead className="w-[80px]">Delete</TableHead>
                             </TableRow>
                           </TableHeader>
