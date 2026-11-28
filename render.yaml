@@ -36,6 +36,15 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+
+      # Brevo Email OTP Configuration
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        value: historygeography2026@gmail.com
+      - key: MAIL_FROM_NAME
+        value: Mauritius Learning Hub
+
       - key: RENDER_DISK_PATH
         value: /var/data
     
