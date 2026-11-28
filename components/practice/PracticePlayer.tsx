@@ -61,6 +61,9 @@ class QuestionErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryS
   }
 }
 
+// Deferred abandon timers survive React StrictMode dev remounts without prematurely ending active sessions
+const pendingAbandonTimers = new Map<string, number>()
+
 function PracticePlayContent({ basePath }: { basePath: string }) {
   const [score, setScore] = useState({ correct: 0, answered: 0 })
   const answeredIdsRef = useRef<Set<number>>(new Set())
@@ -126,29 +129,58 @@ function PracticePlayContent({ basePath }: { basePath: string }) {
     }
   }, [sessionId, router])
 
-  // End session on unmount if not already ended
-  useEffect(() => {
-    return () => {
-      if (sessionId && !hasEndedRef.current) {
-        endSession("abandoned")
-      }
-    }
-  }, [sessionId])
-
   const endSession = async (reason: "completed" | "exited" | "abandoned") => {
     if (hasEndedRef.current || !sessionId) return
+    const pending = pendingAbandonTimers.get(sessionId)
+    if (pending !== undefined) {
+      window.clearTimeout(pending)
+      pendingAbandonTimers.delete(sessionId)
+    }
     hasEndedRef.current = true
     try {
       await fetch("/api/practice/session/end", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: Number(sessionId), exit_reason: reason }),
+        keepalive: true,
       })
     } catch (e) {
       console.error("Failed to end session:", e)
     }
     sessionStorage.removeItem(`practice_session_${sessionId}`)
   }
+
+  // End session on genuine navigation away / tab close (deferred so React StrictMode remounts cancel it)
+  useEffect(() => {
+    if (!sessionId) return
+
+    const existingTimer = pendingAbandonTimers.get(sessionId)
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer)
+      pendingAbandonTimers.delete(sessionId)
+    }
+
+    const handlePageHide = () => {
+      if (!hasEndedRef.current) {
+        endSession("abandoned")
+      }
+    }
+    window.addEventListener("pagehide", handlePageHide)
+
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide)
+      if (!hasEndedRef.current) {
+        const timer = window.setTimeout(() => {
+          pendingAbandonTimers.delete(sessionId)
+          if (!hasEndedRef.current) {
+            endSession("abandoned")
+          }
+        }, 300)
+        pendingAbandonTimers.set(sessionId, timer)
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId])
 
   /**
    * Adapter: submit a student answer to the server.
