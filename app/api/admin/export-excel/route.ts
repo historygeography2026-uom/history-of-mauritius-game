@@ -1,6 +1,7 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { ensureSchema } from "@/lib/schema"
 import ExcelJS from "exceljs"
 
 /**
@@ -61,10 +62,12 @@ export async function GET(request: Request) {
     }
 
     if (type === "practice" || type === "all") {
+      await ensureSchema()
       const practiceResult = await pool.query(`
         SELECT 
           u.name AS "Student Name",
           u.email AS "Email",
+          COALESCE('Grade ' || u.grade::text, 'N/A') AS "Grade",
           pu.unit_name AS "Unit",
           COUNT(DISTINCT ps.id)::int AS "Total Sessions",
           COUNT(pa.id)::int AS "Questions Attempted",
@@ -80,8 +83,8 @@ export async function GET(request: Request) {
         JOIN users u ON ps.student_id = u.id
         JOIN practice_units pu ON ps.unit_id = pu.id
         LEFT JOIN practice_attempts pa ON pa.session_id = ps.id
-        GROUP BY u.id, u.name, u.email, pu.unit_name, pu.unit_no
-        ORDER BY u.name, pu.unit_no
+        GROUP BY u.id, u.name, u.email, u.grade, pu.unit_name, pu.unit_no
+        ORDER BY u.grade NULLS LAST, u.name, pu.unit_no
       `)
 
       const sheet = workbook.addWorksheet('Practice Results')

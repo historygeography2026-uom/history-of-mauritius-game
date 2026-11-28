@@ -1,6 +1,7 @@
 import { pool } from "@/lib/db"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { splitFillAnswers } from "@/lib/fill-answers"
 
 const VALID_TYPES = ["mcq", "matching", "fill", "reorder", "truefalse"]
 const VALID_SUBJECTS = ["history", "geography", "combined"]
@@ -118,7 +119,7 @@ export async function GET(request: NextRequest) {
       const [mcqRes, matchRes, fillRes, reorderRes, tfRes] = await Promise.all([
         pool.query(`SELECT question_id, option_text, is_correct, option_order FROM mcq_options WHERE question_id IN (${placeholders}) ORDER BY option_order`, questionIds),
         pool.query(`SELECT question_id, left_item, right_item, pair_order FROM matching_pairs WHERE question_id IN (${placeholders}) ORDER BY pair_order`, questionIds),
-        pool.query(`SELECT question_id, answer_text FROM fill_answers WHERE question_id IN (${placeholders})`, questionIds),
+        pool.query(`SELECT question_id, answer_text FROM fill_answers WHERE question_id IN (${placeholders}) ORDER BY id`, questionIds),
         pool.query(`SELECT question_id, item_text, item_order FROM reorder_items WHERE question_id IN (${placeholders}) ORDER BY item_order`, questionIds),
         pool.query(`SELECT question_id, correct_answer FROM truefalse_answers WHERE question_id IN (${placeholders})`, questionIds),
       ])
@@ -243,13 +244,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "MCQ option text cannot be empty" }, { status: 400 })
       }
     } else if (cleanType === "fill") {
-      if (!answer_data?.answers || !Array.isArray(answer_data.answers) || answer_data.answers.length === 0) {
+      const cleanedFill = splitFillAnswers(answer_data?.answers)
+      if (cleanedFill.length === 0) {
         return NextResponse.json({ error: "Fill questions require at least one answer" }, { status: 400 })
       }
-      const hasEmpty = answer_data.answers.some((a: any) => !a || typeof a !== "string" || a.trim().length === 0)
-      if (hasEmpty) {
-        return NextResponse.json({ error: "Fill answer text cannot be empty" }, { status: 400 })
-      }
+      answer_data.answers = cleanedFill
     } else if (cleanType === "matching") {
       if (!answer_data?.pairs || !Array.isArray(answer_data.pairs) || answer_data.pairs.length < 2) {
         return NextResponse.json({ error: "Matching questions require at least 2 pairs" }, { status: 400 })
@@ -421,7 +420,7 @@ export async function PUT(request: NextRequest) {
           )
         }
       } else if (type === "fill" && answer_data?.answers) {
-        for (const answer of answer_data.answers) {
+        for (const answer of splitFillAnswers(answer_data.answers)) {
           await client.query(
             `INSERT INTO fill_answers (question_id, answer_text) VALUES ($1, $2)`,
             [id, answer]

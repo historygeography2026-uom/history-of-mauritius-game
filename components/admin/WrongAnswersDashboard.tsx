@@ -141,11 +141,20 @@ export default function WrongAnswersDashboard() {
   // Data source: practice mode vs game mode
   const [source, setSource] = useState<Source>("practice")
 
+  const currentYear = new Date().getFullYear()
+  const yearOptions = useMemo(() => {
+    const startYear = 2024
+    const list: number[] = []
+    for (let y = currentYear; y >= startYear; y--) list.push(y)
+    return list
+  }, [currentYear])
+
   // Filters
   const [gradeFilter, setGradeFilter] = useState<"all" | "4" | "5" | "6">("all")
   const [subjectFilter, setSubjectFilter] = useState<"all" | "history" | "geography" | "science" | "hg">("all")
   const [levelFilter, setLevelFilter] = useState<"all" | "1" | "2" | "3">("all")
   const [unitFilter, setUnitFilter] = useState<string>("")
+  const [yearFilter, setYearFilter] = useState<string>(String(currentYear))
   const [rangeFilter, setRangeFilter] = useState<"7d" | "30d" | "all">("all")
   const [typeFilter, setTypeFilter] = useState<string>("all")
   const [minAttempts, setMinAttempts] = useState(1)
@@ -169,6 +178,7 @@ export default function WrongAnswersDashboard() {
         if (subjectFilter !== "all") params.set("subject", subjectFilter)
         if (levelFilter !== "all") params.set("level", levelFilter)
       }
+      if (yearFilter !== "all") params.set("year", yearFilter)
       if (rangeFilter !== "all") params.set("range", rangeFilter)
       if (typeFilter !== "all") params.set("question_type", typeFilter)
       params.set("min_attempts", String(minAttempts))
@@ -186,7 +196,7 @@ export default function WrongAnswersDashboard() {
     } finally {
       setLoading(false)
     }
-  }, [source, apiBase, gradeFilter, subjectFilter, levelFilter, unitFilter, rangeFilter, typeFilter, minAttempts])
+  }, [source, apiBase, gradeFilter, subjectFilter, levelFilter, unitFilter, yearFilter, rangeFilter, typeFilter, minAttempts])
 
   useEffect(() => {
     fetchWrongAnswers()
@@ -195,7 +205,7 @@ export default function WrongAnswersDashboard() {
   // Automatically reset to page 1 whenever any filter or search query changes
   useEffect(() => {
     setCurrentPage(1)
-  }, [source, gradeFilter, subjectFilter, levelFilter, unitFilter, rangeFilter, typeFilter, minAttempts, searchQuery])
+  }, [source, gradeFilter, subjectFilter, levelFilter, unitFilter, yearFilter, rangeFilter, typeFilter, minAttempts, searchQuery])
 
   const handleSourceChange = (next: Source) => {
     if (next === source) return
@@ -211,7 +221,9 @@ export default function WrongAnswersDashboard() {
   const fetchDetail = async (questionId: number) => {
     try {
       setDetailLoading(true)
-      const res = await fetch(`${apiBase}?view=wrong-answer-detail&question_id=${questionId}`)
+      const params = new URLSearchParams({ view: "wrong-answer-detail", question_id: String(questionId) })
+      if (yearFilter !== "all") params.set("year", yearFilter)
+      const res = await fetch(`${apiBase}?${params.toString()}`)
       if (res.ok) {
         const detail = await res.json()
         setDetailModal(detail)
@@ -223,13 +235,14 @@ export default function WrongAnswersDashboard() {
     }
   }
 
-  // Client-side search filter
+  // Client-side search filter (supports question text, unit, type, and Question Index / ID)
   const filteredData = useMemo(() => {
     let result = [...data]
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase()
+      const q = searchQuery.toLowerCase().replace(/^#/, "")
       result = result.filter(
         (r) =>
+          String(r.question_id).includes(q) ||
           r.question_text.toLowerCase().includes(q) ||
           r.unit_name.toLowerCase().includes(q) ||
           r.question_type.toLowerCase().includes(q)
@@ -262,11 +275,12 @@ export default function WrongAnswersDashboard() {
 
   const handleExportCSV = () => {
     if (filteredData.length === 0) return
-    const headers = ["Question", "Type", source === "game" ? "Subject / Level" : "Unit", "Wrong Count", "Error Rate %", "Unique Students", "Total Attempts", "Most Common Wrong Answer"]
+    const headers = ["Question ID", "Question", "Type", source === "game" ? "Subject / Level" : "Unit", "Wrong Count", "Error Rate %", "Unique Students", "Total Attempts", "Most Common Wrong Answer"]
     const csvRows = [headers.join(",")]
     filteredData.forEach((row) => {
       csvRows.push(
         [
+          row.question_id,
           `"${row.question_text.replace(/"/g, '""')}"`,
           row.question_type,
           `"${row.unit_name}"`,
@@ -286,7 +300,7 @@ export default function WrongAnswersDashboard() {
       source === "game"
         ? `game-${subjectFilter}-${levelFilter === "all" ? "all-levels" : `level-${levelFilter}`}`
         : `practice-${gradeFilter === "all" ? "all-grades" : `grade-${gradeFilter}`}`
-    a.download = `wrong-answers-${scope}-${rangeFilter}.csv`
+    a.download = `wrong-answers-${scope}-${yearFilter}-${rangeFilter}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -440,13 +454,28 @@ export default function WrongAnswersDashboard() {
             </>
           )}
 
+          {/* Academic Year */}
+          <select
+            value={yearFilter}
+            onChange={(e) => { setYearFilter(e.target.value); setCurrentPage(1) }}
+            aria-label="Academic Year"
+            className="rounded-lg border border-gray-300 bg-white py-1.5 pl-2 pr-6 text-xs font-semibold text-gray-700 shadow-sm"
+          >
+            {yearOptions.map((y) => (
+              <option key={y} value={String(y)}>
+                {y === currentYear ? `${y} (Current Year)` : String(y)}
+              </option>
+            ))}
+            <option value="all">All Years</option>
+          </select>
+
           {/* Date range */}
           <select
             value={rangeFilter}
             onChange={(e) => { setRangeFilter(e.target.value as any); setCurrentPage(1) }}
             className="rounded-lg border border-gray-300 bg-white py-1.5 pl-2 pr-6 text-xs font-semibold text-gray-700 shadow-sm"
           >
-            <option value="all">All Time</option>
+            <option value="all">Full Period</option>
             <option value="30d">Last 30 Days</option>
             <option value="7d">Last 7 Days</option>
           </select>
@@ -483,7 +512,7 @@ export default function WrongAnswersDashboard() {
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
             <input
               type="text"
-              placeholder="Search questions..."
+              placeholder="Search question or Q. ID..."
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1) }}
               className="w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-8 pr-3 text-xs text-gray-700 shadow-sm placeholder:text-gray-400 focus:border-red-400 focus:ring-1 focus:ring-red-400"
@@ -509,6 +538,7 @@ export default function WrongAnswersDashboard() {
                 <thead>
                   <tr className="bg-gray-50/80 border-b border-gray-200">
                     <th className="px-4 py-3 text-[11px] font-bold text-gray-500 uppercase tracking-wider w-8">#</th>
+                    <th className="px-3 py-3 text-[11px] font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Q. ID</th>
                     <th className="px-4 py-3 text-[11px] font-bold text-gray-500 uppercase tracking-wider">Question</th>
                     <th className="px-4 py-3 text-[11px] font-bold text-gray-500 uppercase tracking-wider">Type</th>
                     <th className="px-4 py-3 text-[11px] font-bold text-gray-500 uppercase tracking-wider">{source === "game" ? "Subject / Level" : "Unit"}</th>
@@ -547,6 +577,11 @@ export default function WrongAnswersDashboard() {
                     return (
                       <tr key={`${source}-${row.question_id}`} className="hover:bg-red-50/30 transition-colors">
                         <td className="px-4 py-3 text-xs text-gray-400 font-mono">{globalIdx + 1}</td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <span className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">
+                            #{row.question_id}
+                          </span>
+                        </td>
                         <td className="px-4 py-3 text-sm text-gray-900 font-medium max-w-[300px] truncate" title={row.question_text}>
                           {row.question_text}
                         </td>
@@ -680,6 +715,9 @@ export default function WrongAnswersDashboard() {
                 <div className="border-b border-gray-200 px-6 py-4 flex items-start justify-between bg-gradient-to-r from-red-50 to-orange-50">
                   <div className="flex-1 min-w-0 pr-4">
                     <div className="flex items-center gap-2 mb-1.5">
+                      <span className="inline-flex items-center rounded-md bg-white border border-slate-200 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">
+                        Q. ID #{detailModal.question.id}
+                      </span>
                       {getQuestionTypeBadge(detailModal.question.question_type)}
                       <span className="text-xs text-gray-500 font-medium">{detailModal.question.unit_name}</span>
                     </div>

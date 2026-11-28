@@ -1,6 +1,7 @@
 import { pool } from "@/lib/db"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { ensureSchema } from "@/lib/schema"
 
 async function requireAdmin(request: Request): Promise<NextResponse | null> {
   return verifyAdminToken(request)
@@ -45,10 +46,11 @@ export async function GET(request: NextRequest) {
           searchParams.get("range"),
           searchParams.get("question_type"),
           parseInt(searchParams.get("min_attempts") || "1"),
-          searchParams.get("subject")
+          searchParams.get("subject"),
+          searchParams.get("year")
         )
       case "wrong-answer-detail":
-        return await getWrongAnswerDetail(searchParams.get("question_id"))
+        return await getWrongAnswerDetail(searchParams.get("question_id"), searchParams.get("year"))
       default:
         return NextResponse.json({ error: `Unknown view: ${view}` }, { status: 400 })
     }
@@ -100,9 +102,10 @@ async function getOverview() {
 }
 
 async function getLearnerStats() {
+  await ensureSchema()
   const result = await pool.query(`
     SELECT
-      u.id, u.name, u.email,
+      u.id, u.name, u.email, u.grade,
       COUNT(DISTINCT pa.id) AS total_attempts,
       COUNT(DISTINCT ps.id) AS total_sessions,
       COUNT(DISTINCT pa.unit_id) AS units_attempted,
@@ -355,15 +358,23 @@ async function getPracticeTimeline(range: string | null, grade: string | null = 
  * Tier 1 — Most Missed Questions (Global)
  * Returns questions ranked by wrong-answer popularity with filters.
  */
+function parseYear(raw: string | null): number | null {
+  if (!raw || raw === "all") return null
+  const y = Number(raw)
+  return Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : null
+}
+
 async function getWrongAnswers(
   grade: string | null,
   unit: string | null,
   range: string | null,
   questionType: string | null,
   minAttempts: number,
-  subject: string | null = null
+  subject: string | null = null,
+  yearParam: string | null = null
 ) {
   const conditions: string[] = ['NOT pa.is_correct']
+  const totalConditions: string[] = []
   const params: any[] = []
   let paramIdx = 1
 
@@ -394,14 +405,24 @@ async function getWrongAnswers(
     paramIdx++
   }
 
-  let totalRangeClause = ""
+  // Academic year filter
+  const year = parseYear(yearParam)
+  if (year !== null) {
+    conditions.push(`EXTRACT(YEAR FROM pa.attempted_at) = $${paramIdx}`)
+    totalConditions.push(`EXTRACT(YEAR FROM attempted_at) = $${paramIdx}`)
+    params.push(year)
+    paramIdx++
+  }
+
   if (range === '7d') {
     conditions.push(`pa.attempted_at > NOW() - INTERVAL '7 days'`)
-    totalRangeClause = "WHERE attempted_at > NOW() - INTERVAL '7 days'"
+    totalConditions.push("attempted_at > NOW() - INTERVAL '7 days'")
   } else if (range === '30d') {
     conditions.push(`pa.attempted_at > NOW() - INTERVAL '30 days'`)
-    totalRangeClause = "WHERE attempted_at > NOW() - INTERVAL '30 days'"
+    totalConditions.push("attempted_at > NOW() - INTERVAL '30 days'")
   }
+
+  const totalRangeClause = totalConditions.length > 0 ? `WHERE ${totalConditions.join(' AND ')}` : ""
 
   // Question type filter
   if (questionType && ['mcq', 'matching', 'fill', 'reorder', 'truefalse'].includes(questionType)) {
@@ -482,7 +503,7 @@ async function getWrongAnswers(
  * Tier 2 — Wrong Answer Distribution (Per-Question)
  * Shows what students actually answered wrong, grouped by answer.
  */
-async function getWrongAnswerDetail(questionIdParam: string | null) {
+async function getWrongAnswerDetail(questionIdParam: string | null, yearParam: string | null = null) {
   if (!questionIdParam) {
     return NextResponse.json({ error: 'question_id is required' }, { status: 400 })
   }
@@ -491,6 +512,11 @@ async function getWrongAnswerDetail(questionIdParam: string | null) {
   if (isNaN(questionId)) {
     return NextResponse.json({ error: 'question_id must be a number' }, { status: 400 })
   }
+
+  const year = parseYear(yearParam)
+  const attemptParams: any[] = year !== null ? [questionId, year] : [questionId]
+  const yearClause = year !== null ? ' AND EXTRACT(YEAR FROM pa.attempted_at) = $2' : ''
+  const yearClausePlain = year !== null ? ' AND EXTRACT(YEAR FROM attempted_at) = $2' : ''
 
   // Get question info
   const questionResult = await pool.query(
@@ -517,11 +543,11 @@ async function getWrongAnswerDetail(questionIdParam: string | null) {
        MIN(pa.attempted_at) AS first_seen,
        MAX(pa.attempted_at) AS last_seen
      FROM practice_attempts pa
-     WHERE pa.question_id = $1 AND NOT pa.is_correct
+     WHERE pa.question_id = $1 AND NOT pa.is_correct${yearClause}
      GROUP BY pa.student_answer
      ORDER BY frequency DESC
      LIMIT 20`,
-    [questionId]
+    attemptParams
   )
 
   // Get overall stats for this question
@@ -534,8 +560,8 @@ async function getWrongAnswerDetail(questionIdParam: string | null) {
        COUNT(DISTINCT COALESCE(student_id::text, guest_token::text)) FILTER (WHERE NOT is_correct) AS students_wrong,
        COUNT(DISTINCT COALESCE(student_id::text, guest_token::text)) FILTER (WHERE is_correct) AS students_correct
      FROM practice_attempts
-     WHERE question_id = $1`,
-    [questionId]
+     WHERE question_id = $1${yearClausePlain}`,
+    attemptParams
   )
 
 

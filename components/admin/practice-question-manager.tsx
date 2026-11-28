@@ -79,8 +79,8 @@ export default function PracticeQuestionManager() {
     { left: "", right: "" },
     { left: "", right: "" },
   ])
-  // Fill
-  const [formFillAnswer, setFormFillAnswer] = useState("")
+  // Fill (primary + up to 2 optional alternatives)
+  const [formFillAnswers, setFormFillAnswers] = useState<string[]>(["", "", ""])
   // Reorder
   const [formSteps, setFormSteps] = useState<string[]>(["", ""])
   // True/False
@@ -183,7 +183,7 @@ export default function PracticeQuestionManager() {
     setFormOptionD("")
     setFormCorrectAnswer("")
     setFormPairs([{ left: "", right: "" }, { left: "", right: "" }])
-    setFormFillAnswer("")
+    setFormFillAnswers(["", "", ""])
     setFormSteps(["", ""])
     setFormIsTrue(true)
     setImagePreview(null)
@@ -211,7 +211,7 @@ export default function PracticeQuestionManager() {
     } else if (q.question_type === "matching" && ad?.pairs) {
       setFormPairs(ad.pairs.length >= 2 ? ad.pairs : [...ad.pairs, { left: "", right: "" }])
     } else if (q.question_type === "fill" && ad?.answers) {
-      setFormFillAnswer(ad.answers[0] || "")
+      setFormFillAnswers([ad.answers[0] || "", ad.answers[1] || "", ad.answers[2] || ""])
     } else if (q.question_type === "reorder" && ad?.items) {
       const sorted = [...ad.items].sort((a: any, b: any) => a.correct_position - b.correct_position)
       setFormSteps(sorted.map((i: any) => i.text))
@@ -233,7 +233,13 @@ export default function PracticeQuestionManager() {
       const pairs = formPairs.filter((p) => p.left.trim() && p.right.trim())
       return { pairs }
     } else if (formType === "fill") {
-      return { answers: [formFillAnswer.trim()] }
+      return {
+        answers: formFillAnswers
+          .flatMap((a) => a.split("|"))
+          .map((a) => a.trim())
+          .filter(Boolean)
+          .slice(0, 3),
+      }
     } else if (formType === "reorder") {
       const items = formSteps
         .filter((s) => s.trim())
@@ -674,15 +680,39 @@ export default function PracticeQuestionManager() {
                 )}
 
                 {formType === "fill" && (
-                  <div className="space-y-2 max-w-md">
-                    <Label className="text-sm font-medium">Correct Answer</Label>
-                    <Input 
-                      value={formFillAnswer} 
-                      onChange={(e) => setFormFillAnswer(e.target.value)} 
-                      placeholder="e.g. extinct" 
-                      className="h-10" 
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">Use _______ in the question text to mark the blank</p>
+                  <div className="space-y-3 max-w-xl">
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium">Primary Correct Answer *</Label>
+                      <Input
+                        value={formFillAnswers[0]}
+                        onChange={(e) => setFormFillAnswers([e.target.value, formFillAnswers[1], formFillAnswers[2]])}
+                        placeholder="e.g. South West"
+                        className="h-10"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Alternative Answer 2 (Optional)</Label>
+                        <Input
+                          value={formFillAnswers[1]}
+                          onChange={(e) => setFormFillAnswers([formFillAnswers[0], e.target.value, formFillAnswers[2]])}
+                          placeholder="e.g. southwest"
+                          className="h-10"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Alternative Answer 3 (Optional)</Label>
+                        <Input
+                          value={formFillAnswers[2]}
+                          onChange={(e) => setFormFillAnswers([formFillAnswers[0], formFillAnswers[1], e.target.value])}
+                          placeholder="e.g. South-west"
+                          className="h-10"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Use _______ in the question text to mark the blank. Up to 3 fixed answers can be accepted (case-insensitive).
+                    </p>
                   </div>
                 )}
 

@@ -1,19 +1,33 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getActiveStudent } from "@/lib/session-user"
 
 const QUESTIONS_PER_SESSION = 20
 
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
 /**
  * Student API — Start a new practice session.
- * Open to all students & visitors (login optional).
+ * Requires a logged-in, active student (Nov 2026 requirement).
+ *
+ * Adaptive selection: questions the student got wrong on their latest attempt
+ * come first ("review"), then never-attempted questions, then the rest.
  *
  * POST { unit_id }
  */
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions)
-  const studentId = session?.user?.id ? parseInt(session.user.id) : null
+  const student = await getActiveStudent()
+  if (!student) {
+    return NextResponse.json({ error: "Please log in to use Practice Mode." }, { status: 401 })
+  }
+  const studentId = student.id
 
   try {
     const { unit_id } = await request.json()
@@ -31,12 +45,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unit not found or inactive" }, { status: 404 })
     }
 
-    // Load all active questions for this unit
+    // Load all active questions for this unit + this student's latest result per question
     const questionsResult = await pool.query(
-      `SELECT id, question_type, question_text, instruction, image_url, answer_data
-       FROM practice_questions
-       WHERE unit_id = $1 AND is_active = true`,
-      [unit_id]
+      `SELECT pq.id, pq.question_type, pq.question_text, pq.instruction, pq.image_url, pq.answer_data,
+              last.is_correct AS last_correct
+       FROM practice_questions pq
+       LEFT JOIN LATERAL (
+         SELECT pa.is_correct FROM practice_attempts pa
+         WHERE pa.student_id = $2 AND pa.question_id = pq.id
+         ORDER BY pa.attempted_at DESC
+         LIMIT 1
+       ) last ON true
+       WHERE pq.unit_id = $1 AND pq.is_active = true`,
+      [unit_id, studentId]
     )
 
     if (questionsResult.rows.length === 0) {
@@ -46,15 +67,16 @@ export async function POST(request: Request) {
       )
     }
 
-    // Fisher-Yates shuffle
-    const allQuestions = [...questionsResult.rows]
-    for (let i = allQuestions.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[allQuestions[i], allQuestions[j]] = [allQuestions[j], allQuestions[i]]
-    }
+    const rows = questionsResult.rows
+    const review = shuffle(rows.filter((q) => q.last_correct === false))
+    const unseen = shuffle(rows.filter((q) => q.last_correct === null || q.last_correct === undefined))
+    const mastered = shuffle(rows.filter((q) => q.last_correct === true))
 
-    // Take first N
-    const selectedQuestions = allQuestions.slice(0, QUESTIONS_PER_SESSION)
+    const reviewSelected = review.slice(0, QUESTIONS_PER_SESSION)
+    const reviewIds = new Set(reviewSelected.map((q) => q.id))
+    // Review questions first, then backfill with normal questions (unseen preferred), shuffled
+    const backfill = shuffle([...unseen, ...mastered].slice(0, QUESTIONS_PER_SESSION - reviewSelected.length))
+    const selectedQuestions = [...reviewSelected, ...backfill]
     const questionIds = selectedQuestions.map((q) => q.id)
 
     // Create session (studentId can be null for guests)
@@ -75,6 +97,7 @@ export async function POST(request: Request) {
         question_text: q.question_text,
         instruction: q.instruction,
         image_url: q.image_url,
+        is_review: reviewIds.has(q.id),
       }
 
       // Send options/items without revealing correct answers
@@ -116,6 +139,7 @@ export async function POST(request: Request) {
       started_at: practiceSession.started_at,
       unit: unitResult.rows[0],
       total_questions: clientQuestions.length,
+      review_count: reviewSelected.length,
       questions: clientQuestions,
     })
   } catch (error: any) {
@@ -129,6 +153,11 @@ export async function POST(request: Request) {
  * GET ?id=123
  */
 export async function GET(request: Request) {
+  const student = await getActiveStudent()
+  if (!student) {
+    return NextResponse.json({ error: "Please log in to use Practice Mode." }, { status: 401 })
+  }
+
   const { searchParams } = new URL(request.url)
   const sessionId = searchParams.get("id")
 
@@ -141,8 +170,8 @@ export async function GET(request: Request) {
       `SELECT ps.id, ps.unit_id, ps.questions_served, ps.started_at, pu.unit_no, pu.unit_name
        FROM practice_sessions ps
        JOIN practice_units pu ON ps.unit_id = pu.id
-       WHERE ps.id = $1`,
-      [sessionId]
+       WHERE ps.id = $1 AND ps.student_id = $2`,
+      [sessionId, student.id]
     )
 
     if (sessionRes.rows.length === 0) {

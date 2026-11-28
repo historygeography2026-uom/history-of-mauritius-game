@@ -20,6 +20,7 @@ const GameAnalyticsDashboard = dynamic(() => import("@/components/admin/GameAnal
 const PracticeAnalyticsDashboard = dynamic(() => import("@/components/admin/PracticeAnalyticsDashboard"), { ssr: false })
 const WrongAnswersDashboard = dynamic(() => import("@/components/admin/WrongAnswersDashboard"), { ssr: false })
 const PracticeImportModal = dynamic(() => import("@/components/admin/PracticeImportModal"), { ssr: false })
+const TestPaperGenerator = dynamic(() => import("@/components/admin/TestPaperGenerator"), { ssr: false })
 
 // Import UI components from shadcn/ui for better control
 import { Input } from "@/components/ui/input"
@@ -40,6 +41,7 @@ interface Question {
   pairs?: { left: string; right: string }[]
   items?: string[]
   answer?: any // Dynamic based on type
+  answers?: string[] // Up to 3 accepted fill-in-the-blank answers
   correctAnswer?: any
   image?: string
   timer?: number
@@ -284,7 +286,8 @@ export default function AdminPage() {
       const transformedPairs = pairs.map((p: any) => ({ left: p.left_item, right: p.right_item }))
       typeSpecificData = { pairs: transformedPairs, answer: transformedPairs }
     } else if (type === "fill" && q.fill_answers) {
-      typeSpecificData = { answer: q.fill_answers[0]?.answer_text }
+      const fillList = q.fill_answers.map((fa: any) => fa.answer_text).filter(Boolean).slice(0, 3)
+      typeSpecificData = { answer: fillList[0] || "", answers: fillList }
     } else if (type === "reorder" && q.reorder_items) {
       const items = q.reorder_items.sort((a: any, b: any) => a.item_order - b.item_order)
       const itemTexts = items.map((i: any) => i.item_text)
@@ -682,7 +685,15 @@ export default function AdminPage() {
               .map((pair) => ({ left: String(pair.left).trim(), right: String(pair.right).trim() }))
           }
         } else if (selectedType === "fill" && formData.answer) {
-          return { answers: [String(formData.answer).trim()] }
+          const allFill = Array.isArray(formData.answers) && formData.answers.length > 0
+            ? formData.answers
+            : [String(formData.answer)]
+          const cleaned = allFill
+            .flatMap((a) => String(a ?? "").split("|"))
+            .map((a) => a.trim())
+            .filter(Boolean)
+            .slice(0, 3)
+          return { answers: cleaned.length > 0 ? cleaned : [String(formData.answer).trim()] }
         } else if (selectedType === "reorder") {
           const rawItems = (formData as any).items || (Array.isArray(formData.options) ? formData.options : [])
           return {
@@ -792,7 +803,15 @@ export default function AdminPage() {
             .map((p: any) => ({ left: String(p.left).trim(), right: String(p.right).trim() })),
         }
       } else if (updatedQuestion.type === "fill") {
-        answer_data = { answers: [String(updatedQuestion.answer || updatedQuestion.correctAnswer || "").trim()] }
+        const rawList = Array.isArray(updatedQuestion.answers) && updatedQuestion.answers.length > 0
+          ? updatedQuestion.answers
+          : [String(updatedQuestion.answer || updatedQuestion.correctAnswer || "")]
+        const cleaned = rawList
+          .flatMap((a: any) => String(a ?? "").split("|"))
+          .map((a: string) => a.trim())
+          .filter(Boolean)
+          .slice(0, 3)
+        answer_data = { answers: cleaned }
       } else if (updatedQuestion.type === "reorder") {
         const rawItems = updatedQuestion.items || (Array.isArray(updatedQuestion.options) ? updatedQuestion.options : Array.isArray(updatedQuestion.answer) ? updatedQuestion.answer : [])
         answer_data = {
@@ -1114,17 +1133,60 @@ ${errorMessages}
                 </div>
               )}
 
-              {selectedType === "fill" && (
-                <div>
-                  <Label className="block text-sm font-semibold text-slate-700 mb-2">Missing Word/Answer</Label>
-                  <Input
-                    type="text"
-                    value={formData.answer || ""}
-                    onChange={(e) => setFormData({ ...formData, answer: e.target.value })}
-                    placeholder="Enter the missing word or correct answer"
-                  />
-                </div>
-              )}
+              {selectedType === "fill" && (() => {
+                const slots = [
+                  formData.answers?.[0] ?? (typeof formData.answer === "string" ? formData.answer : ""),
+                  formData.answers?.[1] ?? "",
+                  formData.answers?.[2] ?? "",
+                ]
+                const setSlot = (idx: number, val: string) => {
+                  const next = [...slots]
+                  next[idx] = val
+                  setFormData({ ...formData, answers: next, answer: next[0] })
+                }
+                return (
+                  <div className="space-y-3">
+                    <div>
+                      <Label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                        Primary Missing Word/Answer <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        type="text"
+                        value={slots[0]}
+                        onChange={(e) => setSlot(0, e.target.value)}
+                        placeholder="e.g. South West"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <Label className="block text-xs font-medium text-slate-600 mb-1">
+                          Alternative Answer 2 (Optional)
+                        </Label>
+                        <Input
+                          type="text"
+                          value={slots[1]}
+                          onChange={(e) => setSlot(1, e.target.value)}
+                          placeholder="e.g. southwest"
+                        />
+                      </div>
+                      <div>
+                        <Label className="block text-xs font-medium text-slate-600 mb-1">
+                          Alternative Answer 3 (Optional)
+                        </Label>
+                        <Input
+                          type="text"
+                          value={slots[2]}
+                          onChange={(e) => setSlot(2, e.target.value)}
+                          placeholder="e.g. South-west"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Up to 3 fixed accepted answers (case-insensitive). Leave alternatives empty if only 1 answer is needed.
+                    </p>
+                  </div>
+                )
+              })()}
 
               {selectedType === "reorder" && (
                 <div>
@@ -1354,8 +1416,8 @@ ${errorMessages}
             </Button>
             <Link href="/admin/reset-password">
               <Button className="kid-btn gap-1.5 sm:gap-2 bg-gradient-to-r from-primary via-purple-500 to-secondary hover:shadow-lg hover:shadow-primary/40 text-white font-bold px-3 sm:px-5 py-2 text-xs sm:text-sm">
-                <span className="hidden sm:inline">🛡️ User Passwords</span>
-                <span className="sm:hidden">🛡️ Passwords</span>
+                <span className="hidden sm:inline">👥 Users &amp; Access</span>
+                <span className="sm:hidden">👥 Users</span>
               </Button>
             </Link>
             <Button
@@ -1376,6 +1438,7 @@ ${errorMessages}
             { id: "stats_game", label: "Game Stats", icon: "🎮" },
             { id: "stats_practice", label: "Practice Stats", icon: "📊" },
             { id: "wrong_answers", label: "Wrong Answers", icon: "⚠️" },
+            { id: "test_paper", label: "Test Papers", icon: "📄" },
           ]}
           activeTab={activeAdminTab}
           onTabChange={setActiveAdminTab}
@@ -1417,6 +1480,11 @@ ${errorMessages}
             <div className="space-y-8">
               <WrongAnswersDashboard />
             </div>
+          </AdminTabErrorBoundary>
+        )}
+        {activeAdminTab === "test_paper" && (
+          <AdminTabErrorBoundary tabName="Test Paper Generator">
+            <TestPaperGenerator />
           </AdminTabErrorBoundary>
         )}
 

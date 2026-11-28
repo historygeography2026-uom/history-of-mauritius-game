@@ -1,10 +1,12 @@
-// app/g4/page.tsx — Grade 4 Practice unit selector, open to all players
+// app/g4/page.tsx — Grade 4 Practice unit selector (requires student login)
 "use client"
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import G4UnitSelector from "@/components/g4/G4UnitSelector"
 import { useSession } from "next-auth/react"
+import G4UnitSelector from "@/components/g4/G4UnitSelector"
+import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
+import type { UnitProgress } from "@/lib/practice-progress-types"
 
 interface PracticeUnit {
   id: number
@@ -33,35 +35,41 @@ const DEFAULT_FALLBACK_UNITS: PracticeUnit[] = [
 
 export default function G4PracticePage() {
   const [units, setUnits] = useState<PracticeUnit[]>(DEFAULT_FALLBACK_UNITS)
-  const [loading, setLoading] = useState(false)
+  const [progressMap, setProgressMap] = useState<Record<number, UnitProgress>>({})
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState("")
   const router = useRouter()
-  const { status } = useSession()
+  const { data: session, status } = useSession()
 
-  // Fetch units from API immediately for all visitors with automatic retry
+  // Fetch Grade 4 units and progress once logged in
   useEffect(() => {
+    if (status !== "authenticated" || session?.user?.disabled) return
     let isMounted = true
-    const fetchUnits = async () => {
+
+    const loadData = async () => {
       try {
-        const res = await fetch("/api/g4/units")
-        if (res.ok) {
-          const data = await res.json()
-          if (isMounted) {
-            if (Array.isArray(data) && data.length > 0) {
-              setUnits(data)
-            } else if (data.units && data.units.length > 0) {
-              setUnits(data.units)
-            }
-          }
+        const [unitsRes, progressRes] = await Promise.all([
+          fetch("/api/g4/units"),
+          fetch("/api/practice/progress?scope=g4"),
+        ])
+        if (unitsRes.ok && isMounted) {
+          const data = await unitsRes.json()
+          if (Array.isArray(data) && data.length > 0) setUnits(data)
+          else if (data.units && data.units.length > 0) setUnits(data.units)
+        }
+        if (progressRes.ok && isMounted) {
+          const pData = await progressRes.json()
+          const map: Record<number, UnitProgress> = {}
+          for (const row of pData.units || []) map[row.unit_id] = row
+          setProgressMap(map)
         }
       } catch (err) {
-        console.warn("[G4 Practice] Units fetch fallback to default:", err)
+        console.warn("[G4 Practice] Fetch fallback to default:", err)
       }
     }
-    fetchUnits()
+    loadData()
     return () => { isMounted = false }
-  }, [])
+  }, [status, session?.user?.disabled])
 
   const handleStart = async (unitId: number) => {
     if (starting) return
@@ -75,6 +83,11 @@ export default function G4PracticePage() {
         body: JSON.stringify({ unit_id: unitId }),
       })
 
+      if (res.status === 401) {
+        router.push("/auth/login?redirectTo=/g4")
+        return
+      }
+
       if (!res.ok) {
         let errMsg = "Failed to start session"
         try {
@@ -85,13 +98,11 @@ export default function G4PracticePage() {
       }
 
       const data = await res.json()
-      // Store session data for the play page to retrieve
       try {
         sessionStorage.setItem(`practice_session_${data.session_id}`, JSON.stringify(data))
       } catch (e) {
         console.warn("Could not save to sessionStorage:", e)
       }
-      // Navigate to Grade 4 play page
       router.push(`/g4/play?session=${data.session_id}`)
     } catch (e: any) {
       setError(e.message || "Something went wrong. Please try again.")
@@ -99,30 +110,16 @@ export default function G4PracticePage() {
     }
   }
 
-  // ── Loading state ──────────────────────────────────────
-  if (loading) {
+  if (status === "loading") {
     return (
-      <main className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50 flex items-center justify-center">
-        <p className="text-lg text-slate-600 font-bold">Loading practice units... ⏳</p>
+      <main className="relative z-10 min-h-screen flex items-center justify-center">
+        <p className="text-lg text-slate-600 font-bold">Loading Grade 4 Practice Island... ⏳</p>
       </main>
     )
   }
 
-  // ── Error with no units ────────────────────────────────
-  if (error && units.length === 0) {
-    return (
-      <main className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-lg text-red-600 font-bold mb-4">{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="rounded-full bg-blue-500 px-6 py-3 text-white font-bold"
-          >
-            Try Again
-          </button>
-        </div>
-      </main>
-    )
+  if (status === "unauthenticated" || session?.user?.disabled) {
+    return <PracticeLoginGate redirectTo="/g4" title="Grade 4 Practice Mode" />
   }
 
   return (
@@ -140,7 +137,7 @@ export default function G4PracticePage() {
           </div>
         </div>
       )}
-      <G4UnitSelector units={units} onStart={handleStart} />
+      <G4UnitSelector units={units} onStart={handleStart} progressMap={progressMap} />
     </>
   )
 }

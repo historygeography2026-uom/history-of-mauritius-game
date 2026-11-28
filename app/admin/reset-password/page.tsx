@@ -18,6 +18,8 @@ interface AdminUser {
   email: string
   has_password: boolean
   providers: string[]
+  grade: number | null
+  is_active: boolean
   created_at: string
   updated_at: string
   last_seen: string | null
@@ -65,18 +67,116 @@ export default function ResetPasswordPage() {
   const [newEmail, setNewEmail] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [isCreating, setIsCreating] = useState(false)
+  const [newGrade, setNewGrade] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
+  const [gradeFilter, setGradeFilter] = useState<"all" | "4" | "5" | "6" | "none">("all")
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled">("all")
+  const [requireApproval, setRequireApproval] = useState<boolean | null>(null)
+  const [savingUserId, setSavingUserId] = useState<number | null>(null)
 
   const ITEMS_PER_PAGE = 20
   const [currentPage, setCurrentPage] = useState(1)
 
-  type SortColumn = "name" | "email" | "providers" | "created_at" | "last_seen" | null
+  type SortColumn = "name" | "email" | "providers" | "grade" | "created_at" | "last_seen" | null
   const [sortColumn, setSortColumn] = useState<SortColumn>("created_at")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, sortColumn, sortDirection])
+  }, [searchQuery, sortColumn, sortDirection, gradeFilter, statusFilter])
+
+  const fetchSettings = async () => {
+    try {
+      const res = await fetch("/api/admin/settings", { cache: "no-store" })
+      if (res.ok) setRequireApproval(Boolean((await res.json()).new_users_require_approval))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const handleToggleApproval = async () => {
+    if (requireApproval === null) return
+    const next = !requireApproval
+    setError(null)
+    setMessage(null)
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ new_users_require_approval: next }),
+      })
+      if (res.status === 401 || res.status === 403) return handleSessionError()
+      if (!res.ok) throw new Error("Failed to save setting")
+      setRequireApproval(next)
+      setMessage(next ? "New registrations now require your approval before they can log in." : "New registrations are now active immediately.")
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to save setting")
+    }
+  }
+
+  const patchUser = async (user: AdminUser, body: Record<string, unknown>, successMsg: string) => {
+    setSavingUserId(user.id)
+    setError(null)
+    setMessage(null)
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, ...body }),
+      })
+      if (res.status === 401 || res.status === 403) return handleSessionError()
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.error || "Update failed")
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...(data?.user || {}) } : u)))
+      setMessage(successMsg)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Update failed")
+    } finally {
+      setSavingUserId(null)
+    }
+  }
+
+  const handleToggleActive = (user: AdminUser) => {
+    const next = !user.is_active
+    if (!next && !confirm(`Disable "${user.email}"? They will be logged out and unable to sign in until re-enabled.`)) return
+    patchUser(user, { is_active: next }, next ? `Account enabled for ${user.email}` : `Account disabled for ${user.email}`)
+  }
+
+  const handleGradeChange = (user: AdminUser, value: string) => {
+    patchUser(user, { grade: value === "" ? null : Number(value) }, `Grade updated for ${user.email}`)
+  }
+
+  const GradeSelect = ({ user }: { user: AdminUser }) => (
+    <select
+      value={user.grade ?? ""}
+      disabled={savingUserId === user.id}
+      onChange={(e) => handleGradeChange(user, e.target.value)}
+      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+      aria-label={`Grade for ${user.email}`}
+    >
+      <option value="">—</option>
+      <option value="4">Grade 4</option>
+      <option value="5">Grade 5</option>
+      <option value="6">Grade 6</option>
+    </select>
+  )
+
+  const StatusToggle = ({ user }: { user: AdminUser }) => (
+    <button
+      type="button"
+      onClick={() => handleToggleActive(user)}
+      disabled={savingUserId === user.id}
+      title={user.is_active ? "Click to disable this account" : "Click to enable this account"}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
+        user.is_active
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+          : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+      }`}
+    >
+      <span className={`h-2 w-2 rounded-full ${user.is_active ? "bg-emerald-500" : "bg-red-500"}`} />
+      {user.is_active ? "Active" : "Disabled"}
+    </button>
+  )
 
   const handleSort = (col: SortColumn) => {
     if (sortColumn === col) {
@@ -132,6 +232,7 @@ export default function ResetPasswordPage() {
           return
         }
         await fetchUsers()
+        await fetchSettings()
       } catch {
         router.replace("/admin")
       }
@@ -253,6 +354,7 @@ export default function ResetPasswordPage() {
           name: newName.trim() || null,
           email: newEmail.trim(),
           password: newPassword,
+          grade: newGrade ? Number(newGrade) : null,
         }),
       })
 
@@ -270,6 +372,7 @@ export default function ResetPasswordPage() {
       setNewName("")
       setNewEmail("")
       setNewPassword("")
+      setNewGrade("")
       setShowAddForm(false)
       await fetchUsers()
     } catch (createError: unknown) {
@@ -281,13 +384,14 @@ export default function ResetPasswordPage() {
 
   // Compute filtered & paginated users
   const q = searchQuery.trim().toLowerCase()
-  let filtered = q
-    ? users.filter(
-        (u) =>
-          u.email.toLowerCase().includes(q) ||
-          (u.name ?? "").toLowerCase().includes(q)
-      )
-    : [...users]
+  let filtered = users.filter((u) => {
+    if (q && !u.email.toLowerCase().includes(q) && !(u.name ?? "").toLowerCase().includes(q)) return false
+    if (gradeFilter === "none" && u.grade != null) return false
+    if (gradeFilter !== "all" && gradeFilter !== "none" && String(u.grade) !== gradeFilter) return false
+    if (statusFilter === "active" && !u.is_active) return false
+    if (statusFilter === "disabled" && u.is_active) return false
+    return true
+  })
 
   if (sortColumn) {
     filtered.sort((a, b) => {
@@ -297,6 +401,9 @@ export default function ResetPasswordPage() {
       if (sortColumn === "providers") {
         valA = a.providers.join(",")
         valB = b.providers.join(",")
+      } else if (sortColumn === "grade") {
+        valA = a.grade ?? 0
+        valB = b.grade ?? 0
       } else if (sortColumn === "name") {
         valA = (a.name || "").toLowerCase()
         valB = (b.name || "").toLowerCase()
@@ -318,10 +425,12 @@ export default function ResetPasswordPage() {
   const paginatedUsers = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
 
   const handleExportCSV = () => {
-    const headers = ["Name", "Email", "Created At", "Last Seen"]
+    const headers = ["Name", "Email", "Grade", "Status", "Created At", "Last Seen"]
     const rows = filtered.map(u => [
       `"${(u.name || "").replace(/"/g, '""')}"`,
       `"${(u.email || "").replace(/"/g, '""')}"`,
+      u.grade ? `Grade ${u.grade}` : "",
+      u.is_active ? "Active" : "Disabled",
       `"${formatDateTime(u.created_at)}"`,
       `"${formatLastSeen(u.last_seen)}"`
     ])
@@ -350,10 +459,34 @@ export default function ResetPasswordPage() {
           <CardHeader className="text-center md:text-left">
             <div className="text-5xl mb-2 animate-bounce-gentle">🛡️</div>
             <CardTitle className="kid-heading text-2xl">User Management 🔧</CardTitle>
-            <CardDescription>Create, view, reset passwords, and delete player accounts.</CardDescription>
+            <CardDescription>Create accounts, set grades, enable or disable access, reset passwords, and delete accounts.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-4">
+              {/* Registration control */}
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-sm text-indigo-900">
+                  <p className="font-bold">Registration control</p>
+                  <p className="text-xs text-indigo-800/80">
+                    {requireApproval
+                      ? "New sign-ups are created as Disabled. Enable them below to give access."
+                      : "New sign-ups (after email OTP verification) can log in immediately."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleApproval}
+                  disabled={requireApproval === null}
+                  role="switch"
+                  aria-checked={Boolean(requireApproval)}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-50 ${
+                    requireApproval ? "bg-indigo-600 hover:bg-indigo-700" : "bg-slate-500 hover:bg-slate-600"
+                  }`}
+                >
+                  {requireApproval ? "🔒 Approval required: ON" : "🔓 Approval required: OFF"}
+                </button>
+              </div>
+
               {/* Info banner */}
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                 Passwords are stored securely as hashes and cannot be revealed. Use the Replace Password column to set a new one.
@@ -401,6 +534,28 @@ export default function ResetPasswordPage() {
                     <Download className="h-4 w-4" />
                     Export CSV
                   </Button>
+                  <select
+                    value={gradeFilter}
+                    onChange={(e) => setGradeFilter(e.target.value as typeof gradeFilter)}
+                    className="rounded-lg border-2 border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold"
+                    aria-label="Filter by grade"
+                  >
+                    <option value="all">All grades</option>
+                    <option value="4">Grade 4</option>
+                    <option value="5">Grade 5</option>
+                    <option value="6">Grade 6</option>
+                    <option value="none">No grade</option>
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+                    className="rounded-lg border-2 border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold"
+                    aria-label="Filter by status"
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="active">Active</option>
+                    <option value="disabled">Disabled</option>
+                  </select>
                 </div>
                 <div className="relative w-full sm:w-72">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
@@ -423,7 +578,23 @@ export default function ResetPasswordPage() {
                   <h3 className="font-semibold text-green-800 flex items-center gap-2">
                     <Plus className="h-4 w-4" /> New Player Account
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <Label htmlFor="new-grade" className="text-xs text-slate-700">
+                        Grade
+                      </Label>
+                      <select
+                        id="new-grade"
+                        value={newGrade}
+                        onChange={(e) => setNewGrade(e.target.value)}
+                        className="h-9 rounded-md border border-input bg-white px-2 text-sm"
+                      >
+                        <option value="">—</option>
+                        <option value="4">Grade 4</option>
+                        <option value="5">Grade 5</option>
+                        <option value="6">Grade 6</option>
+                      </select>
+                    </div>
                     <div className="flex flex-col gap-1">
                       <Label htmlFor="new-name" className="text-xs text-slate-700">
                         Display Name (optional)
@@ -520,6 +691,7 @@ export default function ResetPasswordPage() {
                               </div>
                               <div className="flex flex-col gap-1 text-xs text-slate-500">
                                 <div><ProviderBadges providers={user.providers} hasPassword={user.has_password} /></div>
+                                <div className="flex items-center gap-2 pt-1"><GradeSelect user={user} /><StatusToggle user={user} /></div>
                                 <div>Last seen: <span className="text-slate-700 font-medium">{formatLastSeen(user.last_seen)}</span></div>
                                 <div>Joined: <span className="text-slate-700">{formatDateTime(user.created_at)}</span></div>
                               </div>
@@ -565,6 +737,10 @@ export default function ResetPasswordPage() {
                               <TableHead className="cursor-pointer hover:bg-slate-100 select-none" onClick={() => handleSort("providers")}>
                                 Sign-in Method {renderSortIcon("providers")}
                               </TableHead>
+                              <TableHead className="cursor-pointer hover:bg-slate-100 select-none" onClick={() => handleSort("grade")}>
+                                Grade {renderSortIcon("grade")}
+                              </TableHead>
+                              <TableHead>Status</TableHead>
                               <TableHead className="cursor-pointer hover:bg-slate-100 select-none" onClick={() => handleSort("created_at")}>
                                 Created At {renderSortIcon("created_at")}
                               </TableHead>
@@ -587,6 +763,8 @@ export default function ResetPasswordPage() {
                                   <TableCell>
                                     <ProviderBadges providers={user.providers} hasPassword={user.has_password} />
                                   </TableCell>
+                                  <TableCell><GradeSelect user={user} /></TableCell>
+                                  <TableCell><StatusToggle user={user} /></TableCell>
                                   <TableCell className="text-slate-600 whitespace-nowrap">{formatDateTime(user.created_at)}</TableCell>
                                   <TableCell className="text-slate-600 whitespace-nowrap">{formatLastSeen(user.last_seen)}</TableCell>
                                   <TableCell>

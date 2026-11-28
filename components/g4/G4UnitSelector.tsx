@@ -12,6 +12,8 @@ import {
   Lock,
   Star,
 } from "lucide-react"
+import { PracticeProgressSummary, UnitProgressSection } from "@/components/practice/PracticeProgressBanner"
+import type { UnitProgress } from "@/lib/practice-progress-types"
 
 import {
   IllusMaps,
@@ -189,9 +191,11 @@ const TITLE_WORDS = ["Pick", "Your", "Adventure!"]
 function UnitQuestCard({
   unit,
   onStart,
+  progress,
 }: {
   unit: PracticeUnit
   onStart: (unitId: number) => void
+  progress?: UnitProgress
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const count = Number(unit.question_count) || 0
@@ -282,10 +286,13 @@ function UnitQuestCard({
         </h2>
 
         {isReady ? (
-          <p className="flex items-center gap-1.5 rounded-full bg-amber-100/70 px-3.5 py-1 font-display text-sm font-bold text-amber-900 border border-amber-200">
-            <Star className="h-4 w-4 fill-amber-500 text-amber-500" aria-hidden="true" />
-            {count} questions
-          </p>
+          <>
+            <p className="flex items-center gap-1.5 rounded-full bg-amber-100/70 px-3.5 py-1 font-display text-sm font-bold text-amber-900 border border-amber-200">
+              <Star className="h-4 w-4 fill-amber-500 text-amber-500" aria-hidden="true" />
+              {count} questions
+            </p>
+            <UnitProgressSection progress={progress} />
+          </>
         ) : (
           <p className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1 font-display text-sm font-bold text-slate-500">
             <Sparkles className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -336,9 +343,11 @@ const SUBJECT_TABS: { key: G4Subject; label: string; emoji: string; badge: strin
 export default function G4UnitSelector({
   units,
   onStart,
+  progressMap = {},
 }: {
   units: PracticeUnit[]
   onStart: (unitId: number) => void
+  progressMap?: Record<number, UnitProgress>
 }) {
   const [subject, setSubject] = useState<G4Subject>("hg")
   const visibleUnits = useMemo(
@@ -357,15 +366,23 @@ export default function G4UnitSelector({
       <header className="relative">
         {/* Top bar */}
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-5">
-          <motion.div whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}>
+          <div className="flex items-center gap-2">
+            <motion.div whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}>
+              <Link
+                href="/"
+                className="flex items-center gap-2 rounded-full border-2 border-[#333a56]/10 bg-white px-4 py-2 font-display text-sm font-bold text-[#333a56] shadow-[0_4px_0_0_rgba(51,58,86,0.1)] transition-colors hover:border-[#4aa3bd]"
+              >
+                <Home className="h-4 w-4 text-[#4aa3bd]" aria-hidden="true" />
+                Home
+              </Link>
+            </motion.div>
             <Link
-              href="/"
-              className="flex items-center gap-2 rounded-full border-2 border-[#333a56]/10 bg-white px-4 py-2 font-display text-sm font-bold text-[#333a56] shadow-[0_4px_0_0_rgba(51,58,86,0.1)] transition-colors hover:border-[#4aa3bd]"
+              href="/practice"
+              className="rounded-full border-2 border-[#333a56]/10 bg-white px-3.5 py-2 font-display text-xs sm:text-sm font-bold text-[#333a56] shadow-[0_4px_0_0_rgba(51,58,86,0.1)] transition-colors hover:border-[#4aa3bd]"
             >
-              <Home className="h-4 w-4 text-[#4aa3bd]" aria-hidden="true" />
-              Home
+              Grades 5 &amp; 6
             </Link>
-          </motion.div>
+          </div>
 
           <motion.div
             initial={{ opacity: 0, x: 16 }}
@@ -472,13 +489,19 @@ export default function G4UnitSelector({
         </div>
 
         {/* Grade 4 badge */}
-        <div className="mx-auto flex w-fit items-center gap-2 rounded-full border-2 border-[#333a56]/10 bg-white px-5 py-2 shadow-[0_5px_0_0_rgba(51,58,86,0.1)] mb-8">
+        <div className="mx-auto flex w-fit items-center gap-2 rounded-full border-2 border-[#333a56]/10 bg-white px-5 py-2 shadow-[0_5px_0_0_rgba(51,58,86,0.1)] mb-4">
           <span className="font-display text-sm font-bold text-[#333a56]">{activeTab.emoji} {activeTab.badge}</span>
         </div>
 
+        <PracticeProgressSummary
+          unitIds={visibleUnits.map((u) => u.id)}
+          progressMap={progressMap}
+          label={`Your ${activeTab.badge} Progress`}
+        />
+
         {/* 3D Quest Cards Grid with Framer Motion Staggered Pop-in & Spring Reflow */}
         {visibleUnits.length > 0 ? (
-          <motion.ul layout className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.ul layout className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <AnimatePresence mode="popLayout">
               {visibleUnits.map((unit, i) => (
                 <motion.li
@@ -489,7 +512,7 @@ export default function G4UnitSelector({
                   exit={{ opacity: 0, scale: 0.95, y: 20 }}
                   transition={{ type: "spring", stiffness: 250, damping: 20, delay: i * 0.06 }}
                 >
-                  <UnitQuestCard unit={unit} onStart={onStart} />
+                  <UnitQuestCard unit={unit} onStart={onStart} progress={progressMap[unit.id]} />
                 </motion.li>
               ))}
             </AnimatePresence>

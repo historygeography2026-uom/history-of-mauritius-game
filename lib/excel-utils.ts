@@ -23,8 +23,10 @@ export interface ExcelQuestion {
   rightItem3?: string
   leftItem4?: string
   rightItem4?: string
-  // Fill fields
+  // Fill fields (up to 3 accepted answers: pipe-separated in answer or answer2/answer3 columns)
   answer?: string
+  answer2?: string
+  answer3?: string
   // Reorder fields
   step1?: string
   step2?: string
@@ -113,7 +115,7 @@ export const generateExcelTemplate = async () => {
     { Instructions: "QUESTION TYPE SPECIFIC FIELDS:" },
     { Instructions: "MCQ: optionA, optionB, optionC, optionD, correctAnswer (must match one option exactly)" },
     { Instructions: "Matching: leftItem1-4, rightItem1-4 (pairs to match)" },
-    { Instructions: "Fill: answer (the word that fills the blank, use _______ in question)" },
+    { Instructions: "Fill: answer (required), optional answer2 & answer3 — or separate up to 3 accepted answers with | e.g. 'South West | southwest | South-west'" },
     { Instructions: "Reorder: step1, step2, step3, step4 (in correct chronological order)" },
     { Instructions: "TrueFalse: isTrue ('True' or 'False')" },
     { Instructions: "" },
@@ -217,15 +219,19 @@ export const generateExcelTemplate = async () => {
       imageUrl: "",
       timer: 30,
       answer: "extinct",
+      answer2: "",
+      answer3: "",
     },
     {
       subject: "geography",
       level: 1,
       type: "fill",
-      question: "Mauritius is located in the _______ Ocean.",
+      question: "Le Morne Brabant is located in the _______ of Mauritius.",
       imageUrl: "",
       timer: 30,
-      answer: "Indian",
+      answer: "South West",
+      answer2: "southwest",
+      answer3: "South-west",
     },
   ]
 
@@ -237,6 +243,8 @@ export const generateExcelTemplate = async () => {
     40,
     6,
     20,
+    18,
+    18,
   ])
 
   // Reorder/Put in Order Template

@@ -1,20 +1,32 @@
-// PracticeCompleteScreen.tsx — Fable design, no modifications needed
+// PracticeCompleteScreen.tsx — Session completion summary with score & accuracy
 "use client"
 
-import { Home, PartyPopper, RotateCcw, Star } from "lucide-react"
+import Link from "next/link"
+import { Home, PartyPopper, RotateCcw, Star, BarChart3 } from "lucide-react"
 
 interface PracticeCompleteScreenProps {
   unit: { unit_no: number; unit_name: string }
+  correct?: number
+  answered?: number
   onPracticeAgain: () => void
   onBackToUnits: () => void
 }
 
-export default function PracticeCompleteScreen({ unit, onPracticeAgain, onBackToUnits }: PracticeCompleteScreenProps) {
+export default function PracticeCompleteScreen({
+  unit,
+  correct = 0,
+  answered = 0,
+  onPracticeAgain,
+  onBackToUnits,
+}: PracticeCompleteScreenProps) {
+  const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 0
+  const missed = Math.max(0, answered - correct)
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-100 via-white to-amber-50 px-4 py-6 sm:py-10 font-sans">
       <section aria-labelledby="complete-heading" className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-8 text-center shadow-lg ring-2 ring-sky-200">
-        <div className="mx-auto mb-3 sm:mb-6 flex h-16 w-16 sm:h-24 sm:w-24 items-center justify-center rounded-full bg-amber-200 text-amber-600 shadow-sm">
-          <PartyPopper className="h-8 w-8 sm:h-12 sm:w-12" aria-hidden="true" />
+        <div className="mx-auto mb-3 sm:mb-5 flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-amber-200 text-amber-600 shadow-sm">
+          <PartyPopper className="h-8 w-8 sm:h-10 sm:w-10" aria-hidden="true" />
         </div>
 
         <div className="mb-2 sm:mb-4 flex items-center justify-center gap-1 text-amber-500" aria-hidden="true">
@@ -26,16 +38,38 @@ export default function PracticeCompleteScreen({ unit, onPracticeAgain, onBackTo
         <h1 id="complete-heading" className="text-balance text-2xl sm:text-3xl font-extrabold text-gray-900">
           You did it! 🎉
         </h1>
-        <p className="mt-2 sm:mt-3 text-pretty text-sm sm:text-base leading-relaxed text-gray-600">
+        <p className="mt-2 text-pretty text-sm sm:text-base leading-relaxed text-gray-600">
           You finished practicing <span className="font-bold text-gray-900">{unit?.unit_name || "this unit"}</span>.
-          Every practice makes your brain stronger. Keep it up!
         </p>
 
-        <div className="mt-5 sm:mt-8 flex flex-col sm:flex-row gap-3">
+        {answered > 0 && (
+          <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-sky-100 bg-sky-50/70 p-3.5">
+            <div>
+              <p className="text-2xl font-black text-emerald-600">{correct}/{answered}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Score</p>
+            </div>
+            <div>
+              <p className="text-2xl font-black text-sky-600">{accuracy}%</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Accuracy</p>
+            </div>
+            <div>
+              <p className="text-2xl font-black text-amber-600">{missed}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">To Review</p>
+            </div>
+          </div>
+        )}
+
+        {missed > 0 && (
+          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 border border-amber-200">
+            🔁 The {missed} question{missed === 1 ? "" : "s"} you missed will appear first in your next practice session so you can master them!
+          </p>
+        )}
+
+        <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row gap-3">
           <button
             type="button"
             onClick={onPracticeAgain}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-5 py-3 sm:py-4 text-base sm:text-lg font-extrabold text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-5 py-3 sm:py-3.5 text-base font-extrabold text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
           >
             <RotateCcw className="h-5 w-5" aria-hidden="true" />
             Practice Again
@@ -43,12 +77,20 @@ export default function PracticeCompleteScreen({ unit, onPracticeAgain, onBackTo
           <button
             type="button"
             onClick={onBackToUnits}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 sm:py-4 text-base sm:text-lg font-extrabold text-gray-800 ring-2 ring-gray-300 transition-all hover:bg-gray-100 hover:shadow-md active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 sm:py-3.5 text-base font-extrabold text-gray-800 ring-2 ring-gray-300 transition-all hover:bg-gray-100 hover:shadow-md active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
           >
             <Home className="h-5 w-5" aria-hidden="true" />
             Back to Units
           </button>
         </div>
+
+        <Link
+          href="/profile"
+          className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-sky-600 hover:text-sky-800 underline underline-offset-4"
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          View My Full Progress &amp; Profile
+        </Link>
       </section>
     </main>
   )

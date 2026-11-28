@@ -1,7 +1,7 @@
 // PracticeUnitSelector.tsx — Polished Kids Gaming Interface with Baloo 2 typography, Framer Motion, and 3D Arcade Cards
 "use client"
 
-import { useState, useMemo, useRef } from "react"
+import { useState, useMemo, useRef, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion"
@@ -12,6 +12,8 @@ import {
   Lock,
   Star,
 } from "lucide-react"
+import { PracticeProgressSummary, UnitProgressSection } from "./PracticeProgressBanner"
+import type { UnitProgress } from "@/lib/practice-progress-types"
 
 import {
   IllusNature,
@@ -143,9 +145,11 @@ const TITLE_WORDS = ["Pick", "Your", "Adventure!"]
 function UnitQuestCard({
   unit,
   onStart,
+  progress,
 }: {
   unit: PracticeUnit
   onStart: (unitId: number) => void
+  progress?: UnitProgress
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const count = Number(unit.question_count) || 0
@@ -238,10 +242,13 @@ function UnitQuestCard({
         </h2>
 
         {isReady ? (
-          <p className="flex items-center gap-1.5 rounded-full bg-amber-100/70 px-3.5 py-1 font-display text-sm font-bold text-amber-900 border border-amber-200">
-            <Star className="h-4 w-4 fill-amber-500 text-amber-500" aria-hidden="true" />
-            {count} questions
-          </p>
+          <>
+            <p className="flex items-center gap-1.5 rounded-full bg-amber-100/70 px-3.5 py-1 font-display text-sm font-bold text-amber-900 border border-amber-200">
+              <Star className="h-4 w-4 fill-amber-500 text-amber-500" aria-hidden="true" />
+              {count} questions
+            </p>
+            <UnitProgressSection progress={progress} />
+          </>
         ) : (
           <p className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1 font-display text-sm font-bold text-slate-500">
             <Sparkles className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -287,11 +294,20 @@ function UnitQuestCard({
 export default function PracticeUnitSelector({
   units,
   onStart,
+  progressMap = {},
+  defaultGrade = null,
 }: {
   units: PracticeUnit[]
   onStart: (unitId: number) => void
+  progressMap?: Record<number, UnitProgress>
+  defaultGrade?: number | null
 }) {
-  const [filter, setFilter] = useState<"g5" | "g6">("g6")
+  const [filter, setFilter] = useState<"g5" | "g6">(defaultGrade === 5 ? "g5" : "g6")
+
+  useEffect(() => {
+    if (defaultGrade === 5) setFilter("g5")
+    else if (defaultGrade === 6) setFilter("g6")
+  }, [defaultGrade])
 
   const readyCount = useMemo(
     () => (units || []).filter((u) => Number(u.question_count) > 0).length,
@@ -432,7 +448,19 @@ export default function PracticeUnitSelector({
               </motion.button>
             )
           })}
+          <Link
+            href="/g4"
+            className="relative rounded-full px-4 py-2 font-display text-sm font-bold text-[#333a56]/70 hover:text-[#333a56] transition-colors sm:px-5"
+          >
+            Grade 4
+          </Link>
         </div>
+
+        <PracticeProgressSummary
+          unitIds={visibleUnits.map((u) => u.id)}
+          progressMap={progressMap}
+          label={`Your ${filter === "g5" ? "Grade 5" : "Grade 6"} Progress`}
+        />
 
         {/* 3D Quest Cards Grid with Framer Motion Staggered Pop-in & Spring Reflow */}
         {visibleUnits.length > 0 ? (
@@ -447,7 +475,7 @@ export default function PracticeUnitSelector({
                   exit={{ opacity: 0, scale: 0.95, y: 20 }}
                   transition={{ type: "spring", stiffness: 250, damping: 20, delay: i * 0.06 }}
                 >
-                  <UnitQuestCard unit={unit} onStart={onStart} />
+                  <UnitQuestCard unit={unit} onStart={onStart} progress={progressMap[unit.id]} />
                 </motion.li>
               ))}
             </AnimatePresence>

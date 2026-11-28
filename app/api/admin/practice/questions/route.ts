@@ -1,6 +1,7 @@
 import { pool } from "@/lib/db"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { splitFillAnswers } from "@/lib/fill-answers"
 
 const VALID_TYPES = ["mcq", "matching", "fill", "reorder", "truefalse"]
 
@@ -88,8 +89,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid unit_id" }, { status: 400 })
     }
 
+    // Normalize fill answers (up to 3 unique alternatives)
+    const normalizedAnswerData =
+      question_type === "fill" && answer_data
+        ? { ...answer_data, answers: splitFillAnswers(answer_data.answers) }
+        : answer_data
+
     // Validate answer_data per type
-    const validation = validateAnswerData(question_type, answer_data)
+    const validation = validateAnswerData(question_type, normalizedAnswerData)
     if (validation) {
       return NextResponse.json({ error: validation }, { status: 400 })
     }
@@ -105,7 +112,7 @@ export async function POST(request: NextRequest) {
         question_text.trim(),
         instruction || null,
         image_url || null,
-        JSON.stringify(answer_data)
+        JSON.stringify(normalizedAnswerData)
       ]
     )
 
@@ -152,9 +159,14 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: `Invalid type. Must be one of: ${VALID_TYPES.join(", ")}` }, { status: 400 })
     }
 
+    const normalizedAnswerData =
+      answer_data && question_type === "fill"
+        ? { ...answer_data, answers: splitFillAnswers(answer_data.answers) }
+        : answer_data
+
     // Validate answer_data if provided
-    if (answer_data && question_type) {
-      const validation = validateAnswerData(question_type, answer_data)
+    if (normalizedAnswerData && question_type) {
+      const validation = validateAnswerData(question_type, normalizedAnswerData)
       if (validation) {
         return NextResponse.json({ error: validation }, { status: 400 })
       }
@@ -202,7 +214,7 @@ export async function PUT(request: NextRequest) {
         instruction || null,
         hasImageUrl,
         image_url || null,
-        answer_data ? JSON.stringify(answer_data) : null,
+        normalizedAnswerData ? JSON.stringify(normalizedAnswerData) : null,
         is_active !== undefined ? is_active : null,
         id,
       ]

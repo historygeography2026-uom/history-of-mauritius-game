@@ -31,6 +31,7 @@ interface Question {
   options?: any
   pairs?: Array<{ left: string; right: string }>
   answer?: any
+  answers?: string[]
   items?: string[]
   correctAnswer?: any
   createdAt?: string
@@ -83,6 +84,14 @@ export default function QuestionEditModal({ question, isOpen, onClose, onSave }:
           q.options = { A: "", B: "", C: "", D: "", correct: q.answer || "A" }
         }
       }
+      // Ensure fill answers is a 3-slot array (primary + up to 2 optional alternatives)
+      if (q.type === "fill") {
+        const base = Array.isArray(q.answers) && q.answers.length > 0
+          ? q.answers
+          : (q.answer ? String(q.answer).split("|").map((s) => s.trim()).filter(Boolean) : [])
+        q.answers = [base[0] || "", base[1] || "", base[2] || ""]
+        q.answer = q.answers[0]
+      }
       setFormData(q)
       setImagePreview(question.image || null)
     } else if (isOpen) {
@@ -98,6 +107,7 @@ export default function QuestionEditModal({ question, isOpen, onClose, onSave }:
         items: ["", "", "", ""],
         correctAnswer: true,
         answer: "",
+        answers: ["", "", ""],
       })
       setImagePreview(null)
     }
@@ -481,18 +491,55 @@ export default function QuestionEditModal({ question, isOpen, onClose, onSave }:
                 </div>
               )}
 
-              {/* Fill in the Blank */}
-              {formData.type === "fill" && (
-                <div className="space-y-2 max-w-md">
-                  <Label className="text-sm font-medium">Correct Answer</Label>
-                  <Input
-                    value={formData.answer || ""}
-                    onChange={(e) => setFormData({ ...formData, answer: e.target.value })}
-                    className="h-10"
-                    placeholder="Enter the correct answer"
-                  />
-                </div>
-              )}
+              {/* Fill in the Blank (up to 3 accepted answers) */}
+              {formData.type === "fill" && (() => {
+                const slots = [
+                  formData.answers?.[0] ?? (typeof formData.answer === "string" ? formData.answer : ""),
+                  formData.answers?.[1] ?? "",
+                  formData.answers?.[2] ?? "",
+                ]
+                const setSlot = (idx: number, val: string) => {
+                  const next = [...slots]
+                  next[idx] = val
+                  setFormData({ ...formData, answers: next, answer: next[0] })
+                }
+                return (
+                  <div className="space-y-3 max-w-xl">
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium">Primary Correct Answer *</Label>
+                      <Input
+                        value={slots[0]}
+                        onChange={(e) => setSlot(0, e.target.value)}
+                        className="h-10"
+                        placeholder="e.g. South West"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Alternative Answer 2 (Optional)</Label>
+                        <Input
+                          value={slots[1]}
+                          onChange={(e) => setSlot(1, e.target.value)}
+                          className="h-10"
+                          placeholder="e.g. southwest"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Alternative Answer 3 (Optional)</Label>
+                        <Input
+                          value={slots[2]}
+                          onChange={(e) => setSlot(2, e.target.value)}
+                          className="h-10"
+                          placeholder="e.g. South-west"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Up to 3 fixed answers are accepted (case-insensitive). Leave alternatives blank if only 1 answer applies.
+                    </p>
+                  </div>
+                )
+              })()}
 
               {/* Reorder Items */}
               {formData.type === "reorder" && formData.items && (

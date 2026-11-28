@@ -134,12 +134,12 @@ export default function PracticeQuestionEditModal({ open, onClose, onSave, quest
         }
         payload.answer_data = { ...ans, pairs }
       } else if (type === "fill") {
-        const rawAns = (ans.answers && ans.answers[0]) ? String(ans.answers[0]).trim() : ""
-        if (!rawAns) {
-          alert("Fill in the blanks questions require a correct answer")
+        const cleaned = (ans.answers || []).map((a: any) => String(a ?? "").trim()).filter(Boolean).slice(0, 3)
+        if (cleaned.length === 0) {
+          alert("Fill in the blanks questions require at least one correct answer")
           return
         }
-        payload.answer_data = { ...ans, answers: [rawAns] }
+        payload.answer_data = { ...ans, answers: cleaned }
       } else if (type === "reorder") {
         const items = (ans.items || [])
           .filter((i: any) => i && String(i.text || "").trim() !== "")
@@ -225,18 +225,54 @@ export default function PracticeQuestionEditModal({ open, onClose, onSave, quest
             ))}
           </div>
         )
-      case "fill":
+      case "fill": {
+        const currentAnswers: string[] = [
+          String(ans.answers?.[0] ?? ""),
+          String(ans.answers?.[1] ?? ""),
+          String(ans.answers?.[2] ?? ""),
+        ]
+        const setFillAt = (idx: number, val: string) => {
+          const next = [...currentAnswers]
+          next[idx] = val
+          updateAnswerData({ ...ans, answers: next })
+        }
         return (
           <div className="space-y-3">
-            <Label>Blank Answer</Label>
-            <Input 
-              value={(ans.answers && ans.answers[0]) || ""}
-              onChange={(e) => updateAnswerData({ ...ans, answers: [e.target.value] })}
-              placeholder="Correct word or phrase"
-            />
-            <p className="text-xs text-slate-500">The student must type this exactly (case-insensitive).</p>
+            <div>
+              <Label>Primary Answer <span className="text-red-500">*</span></Label>
+              <Input
+                value={currentAnswers[0]}
+                onChange={(e) => setFillAt(0, e.target.value)}
+                placeholder="e.g. South West"
+                className="mt-1"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs text-slate-600">Alternative Answer 2 (Optional)</Label>
+                <Input
+                  value={currentAnswers[1]}
+                  onChange={(e) => setFillAt(1, e.target.value)}
+                  placeholder="e.g. southwest"
+                  className="mt-1"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">Alternative Answer 3 (Optional)</Label>
+                <Input
+                  value={currentAnswers[2]}
+                  onChange={(e) => setFillAt(2, e.target.value)}
+                  placeholder="e.g. South-west"
+                  className="mt-1"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">
+              Up to 3 accepted answers (case-insensitive). Most questions only need the primary answer.
+            </p>
           </div>
         )
+      }
       case "reorder":
         const items = ans.items || [{text:'', correct_position:1}, {text:'', correct_position:2}, {text:'', correct_position:3}, {text:'', correct_position:4}]
         return (

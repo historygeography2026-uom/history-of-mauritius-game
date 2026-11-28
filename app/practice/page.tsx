@@ -1,11 +1,12 @@
-// app/practice/page.tsx — Practice unit selector, open to all players
+// app/practice/page.tsx — Practice unit selector (requires student login)
 "use client"
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import PracticeUnitSelector from "@/components/practice/PracticeUnitSelector"
-
 import { useSession } from "next-auth/react"
+import PracticeUnitSelector from "@/components/practice/PracticeUnitSelector"
+import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
+import type { UnitProgress } from "@/lib/practice-progress-types"
 
 interface PracticeUnit {
   id: number
@@ -30,35 +31,41 @@ const DEFAULT_FALLBACK_UNITS: PracticeUnit[] = [
 
 export default function PracticePage() {
   const [units, setUnits] = useState<PracticeUnit[]>(DEFAULT_FALLBACK_UNITS)
-  const [loading, setLoading] = useState(false)
+  const [progressMap, setProgressMap] = useState<Record<number, UnitProgress>>({})
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState("")
   const router = useRouter()
-  const { status } = useSession()
+  const { data: session, status } = useSession()
 
-  // Fetch units from API immediately for all visitors with automatic retry
+  // Fetch units and student practice progress once logged in
   useEffect(() => {
+    if (status !== "authenticated" || session?.user?.disabled) return
     let isMounted = true
-    const fetchUnits = async () => {
+
+    const loadData = async () => {
       try {
-        const res = await fetch("/api/practice/units")
-        if (res.ok) {
-          const data = await res.json()
-          if (isMounted) {
-            if (Array.isArray(data) && data.length > 0) {
-              setUnits(data)
-            } else if (data.units && data.units.length > 0) {
-              setUnits(data.units)
-            }
-          }
+        const [unitsRes, progressRes] = await Promise.all([
+          fetch("/api/practice/units"),
+          fetch("/api/practice/progress?scope=g56"),
+        ])
+        if (unitsRes.ok && isMounted) {
+          const data = await unitsRes.json()
+          if (Array.isArray(data) && data.length > 0) setUnits(data)
+          else if (data.units && data.units.length > 0) setUnits(data.units)
+        }
+        if (progressRes.ok && isMounted) {
+          const pData = await progressRes.json()
+          const map: Record<number, UnitProgress> = {}
+          for (const row of pData.units || []) map[row.unit_id] = row
+          setProgressMap(map)
         }
       } catch (err) {
-        console.warn("[Practice] Units fetch fallback to default:", err)
+        console.warn("[Practice] Fetch fallback to default:", err)
       }
     }
-    fetchUnits()
+    loadData()
     return () => { isMounted = false }
-  }, [])
+  }, [status, session?.user?.disabled])
 
   const handleStart = async (unitId: number) => {
     if (starting) return
@@ -72,6 +79,11 @@ export default function PracticePage() {
         body: JSON.stringify({ unit_id: unitId }),
       })
 
+      if (res.status === 401) {
+        router.push("/auth/login?redirectTo=/practice")
+        return
+      }
+
       if (!res.ok) {
         let errMsg = "Failed to start session"
         try {
@@ -82,13 +94,11 @@ export default function PracticePage() {
       }
 
       const data = await res.json()
-      // Store session data for the play page to retrieve
       try {
         sessionStorage.setItem(`practice_session_${data.session_id}`, JSON.stringify(data))
       } catch (e) {
         console.warn("Could not save to sessionStorage:", e)
       }
-      // Navigate to play page
       router.push(`/practice/play?session=${data.session_id}`)
     } catch (e: any) {
       setError(e.message || "Something went wrong. Please try again.")
@@ -96,30 +106,16 @@ export default function PracticePage() {
     }
   }
 
-  // ── Loading state ──────────────────────────────────────
-  if (loading) {
+  if (status === "loading") {
     return (
-      <main className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50 flex items-center justify-center">
-        <p className="text-lg text-slate-600 font-bold">Loading practice units... ⏳</p>
+      <main className="relative z-10 min-h-screen flex items-center justify-center">
+        <p className="text-lg text-slate-600 font-bold">Loading Practice Island... ⏳</p>
       </main>
     )
   }
 
-  // ── Error with no units ────────────────────────────────
-  if (error && units.length === 0) {
-    return (
-      <main className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-lg text-red-600 font-bold mb-4">{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="rounded-full bg-blue-500 px-6 py-3 text-white font-bold"
-          >
-            Try Again
-          </button>
-        </div>
-      </main>
-    )
+  if (status === "unauthenticated" || session?.user?.disabled) {
+    return <PracticeLoginGate redirectTo="/practice" title="Practice Mode" />
   }
 
   return (
@@ -137,7 +133,12 @@ export default function PracticePage() {
           </div>
         </div>
       )}
-      <PracticeUnitSelector units={units} onStart={handleStart} />
+      <PracticeUnitSelector
+        units={units}
+        onStart={handleStart}
+        progressMap={progressMap}
+        defaultGrade={session?.user?.grade ?? null}
+      />
     </>
   )
 }

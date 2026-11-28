@@ -2,6 +2,7 @@ import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
+import { matchesFillAnswer } from "@/lib/fill-answers"
 
 /**
  * Silent Game Mode answer logger (admin analytics only).
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
       case "fill": {
         answer = clip(rawAnswer)
         const r = await pool.query(`SELECT answer_text FROM fill_answers WHERE question_id = $1`, [questionId])
-        isCorrect = r.rows.some((row) => normalizeText(row.answer_text || "") === normalizeText(answer as string))
+        isCorrect = matchesFillAnswer(answer, r.rows.map((row) => row.answer_text))
         break
       }
       case "reorder": {

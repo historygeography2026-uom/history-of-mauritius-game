@@ -214,7 +214,7 @@ export default function SubjectSelection() {
                 <span className="hidden sm:inline">Explore Map</span>
               </Button>
             </Link>
-            <Link href="/practice">
+            <Link href={session?.user?.grade === 4 ? "/g4" : "/practice"}>
               <Button className="relative kid-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs sm:text-sm md:text-base">
                 <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
                 <span className="hidden sm:inline">Practice</span>
@@ -225,7 +225,14 @@ export default function SubjectSelection() {
           <div className="flex gap-2 items-center flex-wrap">
             {session ? (
               <>
-                <div className="text-xs sm:text-sm text-muted-foreground mr-1 bg-white/70 backdrop-blur-sm rounded-full px-3 py-1.5 border border-sky-100 font-medium">👋 {profile?.name || session?.user?.name || session?.user?.email || "Student"}</div>
+                <Link
+                  href="/profile"
+                  className="text-xs sm:text-sm text-slate-800 mr-1 bg-white/85 hover:bg-white backdrop-blur-sm rounded-full px-3.5 py-1.5 border-2 border-sky-200 hover:border-sky-400 font-bold transition-colors shadow-xs"
+                  title="Open your personal profile & progress"
+                >
+                  👋 {profile?.name || session?.user?.name || session?.user?.email || "Student"}
+                  {(profile?.grade || session?.user?.grade) ? ` · G${profile?.grade || session?.user?.grade}` : ""}
+                </Link>
                 <Button onClick={handleLogout} className="kid-btn bg-gradient-to-r from-red-500 to-rose-600 text-white flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs sm:text-sm md:text-base">
                   <LogOut className="h-4 w-4 shrink-0" />
                   <span className="hidden sm:inline">Logout</span>

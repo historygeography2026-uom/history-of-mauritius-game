@@ -49,11 +49,12 @@ export async function GET(request: NextRequest) {
         searchParams.get("level"),
         searchParams.get("range"),
         searchParams.get("question_type"),
-        parseInt(searchParams.get("min_attempts") || "1")
+        parseInt(searchParams.get("min_attempts") || "1"),
+        searchParams.get("year")
       )
     }
     if (view === "wrong-answer-detail") {
-      return await getWrongAnswerDetail(searchParams.get("question_id"))
+      return await getWrongAnswerDetail(searchParams.get("question_id"), searchParams.get("year"))
     }
     return NextResponse.json({ error: `Unknown view: ${view}` }, { status: 400 })
   } catch (error) {
@@ -62,12 +63,19 @@ export async function GET(request: NextRequest) {
   }
 }
 
+function parseYear(raw: string | null): number | null {
+  if (!raw || raw === "all") return null
+  const y = Number(raw)
+  return Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : null
+}
+
 async function getWrongAnswers(
   subject: string | null,
   level: string | null,
   range: string | null,
   questionType: string | null,
-  minAttempts: number
+  minAttempts: number,
+  yearParam: string | null = null
 ) {
   const conditions: string[] = []
   const params: any[] = []
@@ -79,6 +87,11 @@ async function getWrongAnswers(
   if (level && ["1", "2", "3"].includes(level)) {
     params.push(Number(level))
     conditions.push(`l.level_number = $${params.length}`)
+  }
+  const year = parseYear(yearParam)
+  if (year !== null) {
+    params.push(year)
+    conditions.push(`EXTRACT(YEAR FROM ga.attempted_at) = $${params.length}`)
   }
   if (range === "7d") conditions.push(`ga.attempted_at > NOW() - INTERVAL '7 days'`)
   else if (range === "30d") conditions.push(`ga.attempted_at > NOW() - INTERVAL '30 days'`)
@@ -136,11 +149,12 @@ async function getWrongAnswers(
   return NextResponse.json(result.rows)
 }
 
-async function getWrongAnswerDetail(questionIdParam: string | null) {
+async function getWrongAnswerDetail(questionIdParam: string | null, yearParam: string | null = null) {
   const questionId = Number(questionIdParam)
   if (!questionIdParam || !Number.isInteger(questionId) || questionId <= 0) {
     return NextResponse.json({ error: "question_id must be a positive integer" }, { status: 400 })
   }
+  const year = parseYear(yearParam)
 
   const qRes = await pool.query(
     `SELECT q.id, q.question_text, qt.name AS question_type, s.name AS subject, l.level_number
@@ -195,10 +209,15 @@ async function getWrongAnswerDetail(questionIdParam: string | null) {
     }
   }
 
+  const distParams = year !== null ? [questionId, q.question_type, year] : [questionId, q.question_type]
+  const statsParams = year !== null ? [questionId, year] : [questionId]
+  const distYearClause = year !== null ? " AND EXTRACT(YEAR FROM ga.attempted_at) = $3" : ""
+  const statsYearClause = year !== null ? " AND EXTRACT(YEAR FROM attempted_at) = $2" : ""
+
   const [distribution, stats] = await Promise.all([
     pool.query(
       `WITH filtered AS (
-         SELECT ga.*, $2::text AS question_type FROM game_attempts ga WHERE ga.question_id = $1
+         SELECT ga.*, $2::text AS question_type FROM game_attempts ga WHERE ga.question_id = $1${distYearClause}
        ),
        exploded AS (${EXPLODED_WRONG_ANSWERS("filtered")})
        SELECT answer AS student_answer,
@@ -210,7 +229,7 @@ async function getWrongAnswerDetail(questionIdParam: string | null) {
        GROUP BY answer
        ORDER BY frequency DESC
        LIMIT 20`,
-      [questionId, q.question_type]
+      distParams
     ),
     pool.query(
       `SELECT COUNT(*) AS total_attempts,
@@ -220,8 +239,8 @@ async function getWrongAnswerDetail(questionIdParam: string | null) {
               COUNT(DISTINCT COALESCE(student_id::text, guest_token::text)) FILTER (WHERE NOT is_correct) AS students_wrong,
               COUNT(DISTINCT COALESCE(student_id::text, guest_token::text)) FILTER (WHERE is_correct)     AS students_correct
        FROM game_attempts
-       WHERE question_id = $1`,
-      [questionId]
+       WHERE question_id = $1${statsYearClause}`,
+      statsParams
     ),
   ])
 

@@ -1,22 +1,24 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getActiveStudent } from "@/lib/session-user"
 import { checkAnswer } from "@/lib/practice-answer-checker"
 import type { QuestionType } from "@/lib/practice-answer-checker"
 
 /**
  * Student API — Submit a single practice answer.
- * Open to all students & visitors (login optional).
+ * Requires a logged-in, active student.
  *
  * POST { session_id, question_id, student_answer }
  */
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions)
-  const studentId = session?.user?.id ? parseInt(session.user.id) : null
+  const student = await getActiveStudent()
+  if (!student) {
+    return NextResponse.json({ error: "Please log in to use Practice Mode." }, { status: 401 })
+  }
+  const studentId = student.id
 
   try {
-    const { session_id, question_id, student_answer, guest_token } = await request.json()
+    const { session_id, question_id, student_answer } = await request.json()
 
     if (!session_id || !question_id) {
       return NextResponse.json(
@@ -25,17 +27,13 @@ export async function POST(request: Request) {
       )
     }
 
-    // Validate guest_token format if provided (must be a valid UUID)
-    const validGuestToken =
-      !studentId && guest_token && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(guest_token)
-        ? guest_token
-        : null
+    const validGuestToken = null
 
-    // Validate session exists and is still open
+    // Validate session exists, belongs to this student and is still open
     const sessionResult = await pool.query(
       `SELECT id, unit_id, ended_at FROM practice_sessions
-       WHERE id = $1`,
-      [session_id]
+       WHERE id = $1 AND student_id = $2`,
+      [session_id, studentId]
     )
 
     if (sessionResult.rows.length === 0) {

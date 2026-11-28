@@ -1,15 +1,14 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getActiveStudent } from "@/lib/session-user"
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const subject = searchParams.get("subject")
 
-  // Get session — require authentication
-  const session = await getServerSession(authOptions)
-  const currentUserId = session?.user?.id
+  // Require an active (enabled) authenticated student
+  const student = await getActiveStudent()
+  const currentUserId = student?.id
 
   try {
     if (!currentUserId) {
@@ -64,8 +63,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions)
-  const userId = session?.user?.id
+  const student = await getActiveStudent()
+  const userId = student?.id
 
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

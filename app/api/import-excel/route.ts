@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { pool } from "@/lib/db"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { splitFillAnswers } from "@/lib/fill-answers"
 
 function isAllowedImportedImageUrl(url: string): boolean {
   const trimmed = url.trim()
@@ -27,6 +28,14 @@ interface ExcelQuestion {
   leftItem4?: string
   rightItem4?: string
   answer?: string
+  answer2?: string
+  answer3?: string
+  alternativeAnswer1?: string
+  alternativeAnswer2?: string
+  alternativeanswer1?: string
+  alternativeanswer2?: string
+  alt1?: string
+  alt2?: string
   step1?: string
   step2?: string
   step3?: string
@@ -299,18 +308,25 @@ export async function POST(req: NextRequest) {
               )
             }
           } else if (q.type === "fill") {
-            if (!q.answer) {
+            const fillList = splitFillAnswers([
+              q.answer,
+              q.answer2 ?? q.alternativeAnswer1 ?? q.alternativeanswer1 ?? q.alt1,
+              q.answer3 ?? q.alternativeAnswer2 ?? q.alternativeanswer2 ?? q.alt2,
+            ])
+            if (fillList.length === 0) {
               const reason = `Fill question answer is empty`
-              const details = `The "answer" field must contain the correct word/phrase that fills the blank. Example: if question is "Mauritius is in the ______ Ocean", answer should be "Indian".`
+              const details = `The "answer" field must contain the correct word/phrase that fills the blank. You can provide up to 3 accepted answers using answer2/answer3 columns or separating with "|".`
               errors.push(createErrorMessage(rowNum, questionPreview, 'answer', reason, details))
               errorCount++
               continue
             }
-            await pool.query(
-              `INSERT INTO fill_answers (question_id, answer_text, case_sensitive)
-               VALUES ($1, $2, $3)`,
-              [questionId, q.answer || "", false]
-            )
+            for (const ans of fillList) {
+              await pool.query(
+                `INSERT INTO fill_answers (question_id, answer_text, case_sensitive)
+                 VALUES ($1, $2, $3)`,
+                [questionId, ans, false]
+              )
+            }
           } else if (q.type === "reorder") {
             const items = []
             let itemCount = 0

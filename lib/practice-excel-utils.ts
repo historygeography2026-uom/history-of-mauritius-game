@@ -8,6 +8,7 @@
 
 import ExcelJS from "exceljs"
 import { parseExcelFile } from "./excel-utils"
+import { splitFillAnswers } from "./fill-answers"
 
 export interface PracticeExcelQuestion {
   unit: number
@@ -31,8 +32,10 @@ export interface PracticeExcelQuestion {
   rightItem3?: string
   leftItem4?: string
   rightItem4?: string
-  // Fill fields
+  // Fill fields (up to 3 accepted answers: pipe-separated or answer2/answer3 columns)
   answer?: string
+  answer2?: string
+  answer3?: string
   // Reorder fields
   step1?: string
   step2?: string
@@ -105,7 +108,7 @@ export const generatePracticeExcelTemplate = async () => {
     { Instructions: "QUESTION TYPE SPECIFIC FIELDS:" },
     { Instructions: "• MCQ: optionA, optionB, optionC, optionD, correctAnswer (e.g. 'Port Louis' or 'B')" },
     { Instructions: "• Matching: leftItem1-4, rightItem1-4 (pairs that match)" },
-    { Instructions: "• Fill: answer (the missing word, use _______ in question)" },
+    { Instructions: "• Fill: answer (required), optional answer2 & answer3 — or separate up to 3 accepted answers with | e.g. 'South West | southwest | South-west'" },
     { Instructions: "• Reorder: step1, step2, step3, step4 (in correct chronological/sequential order)" },
     { Instructions: "• TrueFalse: isTrue ('True' or 'False')" },
   ]
@@ -219,15 +222,19 @@ export const generatePracticeExcelTemplate = async () => {
       imageUrl: "",
       timer: 30,
       answer: "extinct",
+      answer2: "",
+      answer3: "",
     },
     {
       unit: 4,
       type: "fill",
-      question: "Mauritius is an island located in the _______ Ocean.",
-      instruction: "Fill in the missing ocean name",
+      question: "The trade winds blow mainly from the _______ towards Mauritius.",
+      instruction: "Fill in the wind direction",
       imageUrl: "",
       timer: 30,
-      answer: "Indian",
+      answer: "South East",
+      answer2: "southeast",
+      answer3: "South-east",
     },
     {
       unit: 6,
@@ -237,6 +244,8 @@ export const generatePracticeExcelTemplate = async () => {
       imageUrl: "",
       timer: 30,
       answer: "British",
+      answer2: "",
+      answer3: "",
     },
     {
       unit: 9,
@@ -246,10 +255,12 @@ export const generatePracticeExcelTemplate = async () => {
       imageUrl: "",
       timer: 30,
       answer: "1835",
+      answer2: "",
+      answer3: "",
     },
   ]
   addWorksheet(workbook, "Fill", fillData as Array<Record<string, string | number>>, [
-    8, 10, 50, 30, 25, 8, 20,
+    8, 10, 50, 30, 25, 8, 20, 18, 18,
   ])
 
   // Reorder Template
@@ -647,6 +658,8 @@ export const validatePracticeExcelQuestions = (
         leftItem4: toStr(q.leftItem4 ?? q.leftitem4 ?? q.left4) || undefined,
         rightItem4: toStr(q.rightItem4 ?? q.rightitem4 ?? q.right4) || undefined,
         answer: toStr(q.answer ?? q.Answer ?? q.correctAnswer) || undefined,
+        answer2: toStr(q.answer2 ?? q.Answer2 ?? q.alternativeAnswer1 ?? q.alternativeanswer1 ?? q.alt1) || undefined,
+        answer3: toStr(q.answer3 ?? q.Answer3 ?? q.alternativeAnswer2 ?? q.alternativeanswer2 ?? q.alt2) || undefined,
         step1: toStr(q.step1 ?? q.step1 ?? q.item1) || undefined,
         step2: toStr(q.step2 ?? q.step2 ?? q.item2) || undefined,
         step3: toStr(q.step3 ?? q.step3 ?? q.item3) || undefined,
@@ -689,7 +702,14 @@ export function buildPracticeAnswerData(q: PracticeExcelQuestion): any {
     }
     return { pairs }
   } else if (q.type === "fill") {
-    return { answers: [q.answer!.trim()] }
+    const anyQ = q as any
+    return {
+      answers: splitFillAnswers([
+        q.answer,
+        q.answer2 ?? anyQ.alternativeAnswer1 ?? anyQ.alternativeanswer1 ?? anyQ.alt1,
+        q.answer3 ?? anyQ.alternativeAnswer2 ?? anyQ.alternativeanswer2 ?? anyQ.alt2,
+      ]),
+    }
   } else if (q.type === "reorder") {
     const items: Array<{ text: string; correct_position: number }> = []
     for (let i = 1; i <= 4; i++) {

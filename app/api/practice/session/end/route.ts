@@ -1,15 +1,21 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
+import { getActiveStudent } from "@/lib/session-user"
 
 /**
  * Student API — End a practice session.
- * Open to all students & visitors (login optional).
+ * Requires a logged-in, active student.
  *
  * POST { session_id, exit_reason }
  *
  * exit_reason: "completed" | "exited" | "abandoned"
  */
 export async function POST(request: Request) {
+  const student = await getActiveStudent()
+  if (!student) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
   try {
     const { session_id, exit_reason } = await request.json()
 
@@ -26,20 +32,20 @@ export async function POST(request: Request) {
       )
     }
 
-    // Update the session if not already ended
+    // Update the session if it belongs to this student and is not already ended
     const result = await pool.query(
       `UPDATE practice_sessions
        SET ended_at = NOW(), exit_reason = $1
-       WHERE id = $2 AND ended_at IS NULL
+       WHERE id = $2 AND student_id = $3 AND ended_at IS NULL
        RETURNING id, ended_at, exit_reason`,
-      [reason, session_id]
+      [reason, session_id, student.id]
     )
 
     if (result.rows.length === 0) {
-      // Check if session exists but is already ended
+      // Check if session exists for this student and is already ended
       const existsResult = await pool.query(
-        "SELECT id, ended_at FROM practice_sessions WHERE id = $1",
-        [session_id]
+        "SELECT id, ended_at FROM practice_sessions WHERE id = $1 AND student_id = $2",
+        [session_id, student.id]
       )
 
       if (existsResult.rows.length === 0) {

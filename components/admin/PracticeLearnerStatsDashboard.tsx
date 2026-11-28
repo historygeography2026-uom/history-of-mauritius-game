@@ -9,6 +9,7 @@ interface LearnerRow {
   id: number
   name: string
   email?: string
+  grade?: number | null
   total_attempts: number
   total_sessions: number
   units_attempted: number
@@ -91,6 +92,7 @@ interface Props {}
 export default function PracticeLearnerStatsDashboard({}: Props) {
   const [learners, setLearners] = useState<LearnerRow[]>([])
   const [unitStats, setUnitStats] = useState<UnitStatRow[]>([])
+  const [gradeFilter, setGradeFilter] = useState<"all" | "4" | "5" | "6" | "none">("all")
   const [loading, setLoading] = useState(true)
 
   const fetchStats = useCallback(async () => {
@@ -207,23 +209,45 @@ export default function PracticeLearnerStatsDashboard({}: Props) {
 
         {/* Learner table */}
         <section aria-labelledby="learners-table" className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-          <h2 id="learners-table" className="border-b border-gray-200 px-5 py-4 text-sm font-semibold text-gray-900">
-            Learner overview
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-5 py-4">
+            <h2 id="learners-table" className="text-sm font-semibold text-gray-900">
+              Learner overview
+            </h2>
+            <select
+              value={gradeFilter}
+              onChange={(e) => setGradeFilter(e.target.value as any)}
+              aria-label="Filter learners by grade"
+              className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700"
+            >
+              <option value="all">All Grades</option>
+              <option value="4">Grade 4</option>
+              <option value="5">Grade 5</option>
+              <option value="6">Grade 6</option>
+              <option value="none">No Grade</option>
+            </select>
+          </div>
           <table className="w-full text-left text-sm">
             <thead className="border-b border-gray-200 bg-gray-50 text-xs font-medium uppercase tracking-wide text-gray-500">
               <tr>
                 <th scope="col" className="px-5 py-3">Learner</th>
+                <th scope="col" className="px-5 py-3">Grade</th>
                 <th scope="col" className="px-5 py-3">Units attempted</th>
                 <th scope="col" className="px-5 py-3">Accuracy</th>
                 <th scope="col" className="px-5 py-3">Last active</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {learners.map((l) => (
+              {learners
+                .filter((l) => {
+                  if (gradeFilter === "all") return true
+                  if (gradeFilter === "none") return l.grade == null
+                  return String(l.grade) === gradeFilter
+                })
+                .map((l) => (
                 <tr key={l.id} className="hover:bg-gray-50">
                   <td className="px-5 py-3 font-medium text-gray-900">{l.name}</td>
-                  <td className="px-5 py-3 text-gray-600">{l.units_attempted} of 6</td>
+                  <td className="px-5 py-3 text-gray-600">{l.grade ? `Grade ${l.grade}` : "—"}</td>
+                  <td className="px-5 py-3 text-gray-600">{l.units_attempted}</td>
                   <td className="px-5 py-3">
                     <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ${accuracyBadge(Number(l.accuracy_pct) || 0)}`}>
                       <TrendingUp className="h-3 w-3" aria-hidden="true" />
@@ -237,7 +261,7 @@ export default function PracticeLearnerStatsDashboard({}: Props) {
               ))}
               {learners.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-5 py-10 text-center text-sm text-gray-500">
+                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-gray-500">
                     No learner data yet. Students will appear here after they start practicing.
                   </td>
                 </tr>

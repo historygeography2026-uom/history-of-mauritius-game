@@ -12,6 +12,8 @@
  *   truefalse: { correct_answer: boolean }
  */
 
+import { cleanFillAnswers, matchesFillAnswer } from "@/lib/fill-answers"
+
 export type QuestionType = "mcq" | "matching" | "fill" | "reorder" | "truefalse"
 
 export interface CheckResult {
@@ -145,16 +147,12 @@ function checkMatching(answerData: any, studentAnswer: any): CheckResult {
  * answerData.answers = [string, ...]
  */
 function checkFill(answerData: any, studentAnswer: any): CheckResult {
-  const acceptedAnswers: any[] = answerData?.answers || []
-  const studentText = String(studentAnswer ?? "").trim().toLowerCase()
-
-  const isCorrect = acceptedAnswers.some(
-    (a) => String(a ?? "").trim().toLowerCase() === studentText
-  )
+  const acceptedAnswers = cleanFillAnswers(Array.isArray(answerData?.answers) ? answerData.answers : [])
+  const isCorrect = matchesFillAnswer(studentAnswer, acceptedAnswers)
 
   return {
     is_correct: isCorrect,
-    correct_answer: acceptedAnswers[0] != null ? String(acceptedAnswers[0]) : null,
+    correct_answer: acceptedAnswers[0] != null ? acceptedAnswers[0] : null,
   }
 }
 

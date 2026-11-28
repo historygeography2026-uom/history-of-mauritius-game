@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { pool } from "@/lib/db"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { splitFillAnswers } from "@/lib/fill-answers"
 
 function isAllowedImportedImageUrl(url: string): boolean {
   const trimmed = url.trim()
@@ -28,6 +29,14 @@ interface PracticeImportQuestion {
   leftItem4?: string
   rightItem4?: string
   answer?: string
+  answer2?: string
+  answer3?: string
+  alternativeAnswer1?: string
+  alternativeAnswer2?: string
+  alternativeanswer1?: string
+  alternativeanswer2?: string
+  alt1?: string
+  alt2?: string
   step1?: string
   step2?: string
   step3?: string
@@ -89,7 +98,13 @@ function buildAnswerData(q: PracticeImportQuestion): any {
     }
     return { pairs }
   } else if (type === "fill" || type === "fillintheblanks" || type === "fillin" || type === "blank") {
-    return { answers: [String(q.answer || q.correctAnswer || "").trim()] }
+    return {
+      answers: splitFillAnswers([
+        q.answer || q.correctAnswer || "",
+        q.answer2 ?? q.alternativeAnswer1 ?? q.alternativeanswer1 ?? q.alt1,
+        q.answer3 ?? q.alternativeAnswer2 ?? q.alternativeanswer2 ?? q.alt2,
+      ]),
+    }
   } else if (type === "reorder" || type === "ordering" || type === "order" || type === "sequence") {
     const items: Array<{ text: string; correct_position: number }> = []
     for (let i = 1; i <= 4; i++) {

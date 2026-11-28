@@ -10,6 +10,7 @@ import dynamic from "next/dynamic"
 import { DodoMascot, getRandomMessage } from "@/components/dodo-mascot"
 const GameConfetti = dynamic(() => import("@/components/game-confetti").then(m => ({ default: m.GameConfetti })), { ssr: false })
 import { useGameSounds, isGameMuted } from "@/hooks/use-game-sounds"
+import { matchesFillAnswer } from "@/lib/fill-answers"
 
 // Text-to-speech function
 const speakText = (text: string) => {
@@ -111,12 +112,17 @@ export default function FillInBlanksGame({
     return builtInQuestions[currentQuestionIndex].sentence
   }
 
-  const getCorrectAnswer = () => {
+  const getAcceptedAnswers = (): string[] => {
     if (isSingleMode) {
-      return singleQuestion.answer || ""
+      if (Array.isArray(singleQuestion.answers) && singleQuestion.answers.length > 0) {
+        return singleQuestion.answers.filter(Boolean)
+      }
+      return singleQuestion.answer ? [singleQuestion.answer] : []
     }
-    return builtInQuestions[currentQuestionIndex].answer
+    return [builtInQuestions[currentQuestionIndex].answer]
   }
+
+  const getCorrectAnswer = () => getAcceptedAnswers()[0] || ""
 
   const getHint = () => {
     if (isSingleMode) {
@@ -126,11 +132,10 @@ export default function FillInBlanksGame({
   }
 
   const sentence = getSentence()
+  const acceptedAnswers = getAcceptedAnswers()
   const correctAnswer = getCorrectAnswer()
   const hint = getHint()
-  // Normalize both sides: trim whitespace (including non-breaking spaces), lowercase
-  const normalizeText = (text: string) => text.replace(/[\s\u00A0\u200B\u200C\u200D\uFEFF]+/g, ' ').trim().toLowerCase()
-  const isCorrect = normalizeText(answer) === normalizeText(correctAnswer)
+  const isCorrect = matchesFillAnswer(answer, acceptedAnswers)
 
   const handleSubmit = () => {
     if (isSubmitting) return

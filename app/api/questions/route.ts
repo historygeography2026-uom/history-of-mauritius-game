@@ -1,12 +1,11 @@
 import { pool } from "@/lib/db"
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getActiveStudent } from "@/lib/session-user"
 
 export async function GET(request: NextRequest) {
-  // Require authentication to access questions (prevents answer leakage to anonymous users)
-  const session = await getServerSession(authOptions)
-  if (!session?.user) {
+  // Require active authentication to access questions (prevents answer leakage & blocks disabled accounts)
+  const student = await getActiveStudent()
+  if (!student) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -66,7 +65,7 @@ export async function GET(request: NextRequest) {
         [ids]
       ),
       pool.query(
-        `SELECT question_id, answer_text FROM fill_answers WHERE question_id = ANY($1)`,
+        `SELECT question_id, answer_text FROM fill_answers WHERE question_id = ANY($1) ORDER BY question_id, id`,
         [ids]
       ),
       pool.query(
@@ -90,8 +89,11 @@ export async function GET(request: NextRequest) {
       if (!matchingByQ[r.question_id]) matchingByQ[r.question_id] = []
       matchingByQ[r.question_id].push(r)
     }
-    const fillByQ: Record<number, any> = {}
-    for (const r of fillRows.rows) fillByQ[r.question_id] = r
+    const fillByQ: Record<number, string[]> = {}
+    for (const r of fillRows.rows) {
+      if (!fillByQ[r.question_id]) fillByQ[r.question_id] = []
+      if (r.answer_text) fillByQ[r.question_id].push(r.answer_text)
+    }
     const reorderByQ: Record<number, any[]> = {}
     for (const r of reorderRows.rows) {
       if (!reorderByQ[r.question_id]) reorderByQ[r.question_id] = []
@@ -133,14 +135,15 @@ export async function GET(request: NextRequest) {
           pairs: pairs.map((pair: any) => ({ left: pair.left_item, right: pair.right_item })),
         }
       } else if (type === "fill") {
-        const fillRow = fillByQ[q.id]
-        if (!fillRow) {
+        const answers = fillByQ[q.id] || []
+        if (answers.length === 0) {
           console.warn(`[questions API] No answer for fill id=${q.id}: "${q.question_text?.substring(0, 50)}"`)
         }
         return {
           ...baseQuestion,
           question: q.question_text,
-          answer: fillRow?.answer_text || "",
+          answer: answers[0] || "",
+          answers,
         }
       } else if (type === "reorder") {
         const reorderItems = reorderByQ[q.id] || []
