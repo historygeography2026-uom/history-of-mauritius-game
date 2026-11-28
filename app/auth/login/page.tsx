@@ -15,13 +15,20 @@ import { DodoIcon } from "@/components/ui/dodo-icon"
 
 export const dynamic = 'force-dynamic'
 
+const DISABLED_MESSAGE =
+  "Your account is not active. It may be awaiting approval or has been disabled by the administrator. Please contact the administrator."
+
 export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const searchParams = useSearchParams()
+  const urlError = searchParams.get("error")
+  const registered = searchParams.get("registered")
+  const [error, setError] = useState<string | null>(
+    urlError === "AccountDisabled" ? DISABLED_MESSAGE : urlError ? "Sign in failed. Please try again." : null
+  )
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
-  const searchParams = useSearchParams()
   
   // Validate redirectTo to prevent open redirect attacks
   const rawRedirect = searchParams.get("redirectTo") || "/"
@@ -41,7 +48,7 @@ export default function LoginPage() {
       })
 
       if (result?.error) {
-        setError("Wrong email or password")
+        setError(result.error === "AccountDisabled" ? DISABLED_MESSAGE : "Wrong email or password")
         return
       }
 
@@ -155,6 +162,16 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                   />
                 </div>
+                {registered === "pending" && !error && (
+                  <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-2 border border-amber-200">
+                    ✅ Your email is verified. Your account will be activated once the administrator approves it.
+                  </p>
+                )}
+                {registered === "1" && !error && (
+                  <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg p-2 border border-emerald-200">
+                    ✅ Account created. Please log in.
+                  </p>
+                )}
                 {error && <p className="text-sm text-red-500 bg-red-50 rounded-lg p-2 border border-red-200">⚠️ {error}</p>}
                 <Button type="submit" className="kid-btn w-full bg-gradient-to-r from-primary to-blue-600 text-white py-3 text-lg" disabled={isLoading}>
                   {isLoading ? "Logging in... ⏳" : "🚀 Login"}

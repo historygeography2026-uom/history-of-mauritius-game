@@ -1,6 +1,7 @@
 import { pool } from "@/lib/db"
 import { hashPassword } from "@/lib/auth-utils"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { ensureSchema, parseGrade } from "@/lib/schema"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET(request: NextRequest) {
@@ -8,9 +9,10 @@ export async function GET(request: NextRequest) {
   if (authError) return authError
 
   try {
+    await ensureSchema()
     // Always fetch base users first — this must succeed
     const usersResult = await pool.query(
-      `SELECT id, name, email, (password_hash IS NOT NULL) AS has_password, created_at, updated_at
+      `SELECT id, name, email, (password_hash IS NOT NULL) AS has_password, grade, is_active, created_at, updated_at
        FROM users ORDER BY created_at DESC`
     )
 
@@ -46,7 +48,7 @@ export async function GET(request: NextRequest) {
 
     try {
       const pract = await pool.query(
-        `SELECT user_id, MAX(created_at) AS last_seen FROM practice_attempts GROUP BY user_id`
+        `SELECT student_id AS user_id, MAX(attempted_at) AS last_seen FROM practice_attempts WHERE student_id IS NOT NULL GROUP BY student_id`
       )
       for (const row of pract.rows) {
         const existing = activityMap.get(Number(row.user_id))
@@ -110,7 +112,7 @@ export async function POST(request: NextRequest) {
   if (authError) return authError
 
   try {
-    const { name, email, password } = await request.json()
+    const { name, email, password, grade } = await request.json()
 
     if (!email || typeof email !== "string" || !email.includes("@")) {
       return NextResponse.json({ error: "A valid email is required" }, { status: 400 })
@@ -120,6 +122,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 })
     }
 
+    await ensureSchema()
     const normalizedEmail = email.toLowerCase().trim()
 
     const existing = await pool.query("SELECT id FROM users WHERE email = $1", [normalizedEmail])
@@ -129,11 +132,12 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await hashPassword(password)
 
+    // Admin-created accounts are trusted: active immediately, no OTP needed
     const result = await pool.query(
-      `INSERT INTO users (name, email, password_hash, created_at, updated_at)
-       VALUES ($1, $2, $3, NOW(), NOW())
-       RETURNING id, name, email, created_at, updated_at`,
-      [name?.trim() || null, normalizedEmail, passwordHash]
+      `INSERT INTO users (name, email, password_hash, grade, is_active, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, TRUE, NOW(), NOW())
+       RETURNING id, name, email, grade, is_active, created_at, updated_at`,
+      [name?.trim() || null, normalizedEmail, passwordHash, parseGrade(grade)]
     )
 
     return NextResponse.json(result.rows[0], { status: 201 })
@@ -176,11 +180,41 @@ export async function PATCH(request: NextRequest) {
   if (authError) return authError
 
   try {
-    const { userId, newPassword } = await request.json()
+    const body = await request.json()
+    const { userId, newPassword } = body
     const normalizedUserId = Number(userId)
 
     if (!Number.isInteger(normalizedUserId) || normalizedUserId <= 0) {
       return NextResponse.json({ error: "A valid userId is required" }, { status: 400 })
+    }
+
+    // Enable / disable an account
+    if (typeof body.is_active === "boolean") {
+      await ensureSchema()
+      const r = await pool.query(
+        "UPDATE users SET is_active = $1, updated_at = NOW() WHERE id = $2 RETURNING id, email, name, is_active",
+        [body.is_active, normalizedUserId]
+      )
+      if (r.rows.length === 0) return NextResponse.json({ error: "User not found" }, { status: 404 })
+      return NextResponse.json({
+        message: body.is_active ? "Account enabled" : "Account disabled",
+        user: r.rows[0],
+      })
+    }
+
+    // Change grade (null clears it)
+    if ("grade" in body) {
+      await ensureSchema()
+      const grade = body.grade === null || body.grade === "" ? null : parseGrade(body.grade)
+      if (body.grade !== null && body.grade !== "" && grade === null) {
+        return NextResponse.json({ error: "Grade must be 4, 5 or 6" }, { status: 400 })
+      }
+      const r = await pool.query(
+        "UPDATE users SET grade = $1 WHERE id = $2 RETURNING id, email, name, grade",
+        [grade, normalizedUserId]
+      )
+      if (r.rows.length === 0) return NextResponse.json({ error: "User not found" }, { status: 404 })
+      return NextResponse.json({ message: "Grade updated", user: r.rows[0] })
     }
 
     if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {

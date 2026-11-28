@@ -4,6 +4,11 @@ import GoogleProvider from "next-auth/providers/google"
 import type { Adapter } from "next-auth/adapters"
 import { pool } from "@/lib/db"
 import { verifyPassword } from "./auth-utils"
+import { ensureSchema } from "./schema"
+import { newUsersRequireApproval } from "./app-settings"
+
+/** Error code returned to the login page when an account is disabled / awaiting approval. */
+export const ACCOUNT_DISABLED_ERROR = "AccountDisabled"
 
 function normalizeUrl(value?: string) {
   const normalized = value?.trim().replace(/\/+$/, "")
@@ -38,17 +43,26 @@ declare module "next-auth" {
       name?: string | null
       email?: string | null
       image?: string | null
+      grade?: number | null
+      disabled?: boolean
     }
   }
 }
+
+// How often (ms) a signed-in user's account status is re-checked in the database.
+// Keeps "disable user" effective within about a minute without a DB hit per request.
+const ACCOUNT_STATUS_REFRESH_MS = 60 * 1000
 
 // Minimal PostgreSQL adapter for NextAuth
 function PostgresAdapter(client: any): Adapter {
   return {
     createUser: async (user: any) => {
+      // New OAuth (Google) users follow the same "require admin approval" rule as e-mail sign-ups
+      await ensureSchema()
+      const requireApproval = await newUsersRequireApproval()
       const result = await client.query(
-        'INSERT INTO users (name, email, image, created_at, updated_at) VALUES ($1, $2, $3, NOW(), NOW()) RETURNING *',
-        [user.name, user.email, user.image]
+        'INSERT INTO users (name, email, image, is_active, created_at, updated_at) VALUES ($1, $2, $3, $4, NOW(), NOW()) RETURNING *',
+        [user.name, user.email, user.image, !requireApproval]
       )
       return result.rows[0]
     },
@@ -168,19 +182,21 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
+        let user: any
         try {
+          await ensureSchema()
           // Query user from PostgreSQL (normalize email for case-insensitive match)
           const normalizedEmail = credentials.email.toString().toLowerCase().trim()
           const result = await pool.query(
-            'SELECT id, email, name, image, password_hash FROM users WHERE LOWER(email) = $1',
+            'SELECT id, email, name, image, password_hash, is_active FROM users WHERE LOWER(email) = $1',
             [normalizedEmail]
           )
 
-          if (result.rows.length === 0) {
+          if (result.rows.length === 0 || !result.rows[0].password_hash) {
             return null
           }
 
-          const user = result.rows[0]
+          user = result.rows[0]
 
           // Verify password
           const passwordValid = await verifyPassword(
@@ -191,16 +207,22 @@ export const authOptions: NextAuthOptions = {
           if (!passwordValid) {
             return null
           }
-
-          return {
-            id: user.id.toString(),
-            email: user.email,
-            name: user.name,
-            image: user.image,
-          }
         } catch (error) {
           console.error("[auth] Credentials authorization error:", error)
           return null
+        }
+
+        // Correct password but the admin has disabled the account (or it awaits approval).
+        // Thrown outside the try so NextAuth forwards the code to the login page.
+        if (user.is_active === false) {
+          throw new Error(ACCOUNT_DISABLED_ERROR)
+        }
+
+        return {
+          id: user.id.toString(),
+          email: user.email,
+          name: user.name,
+          image: user.image,
         }
       },
     }),
@@ -227,10 +249,45 @@ export const authOptions: NextAuthOptions = {
 
   // Callbacks for session enrichment
   callbacks: {
+    async signIn({ user, account }: any) {
+      // Block Google sign-in for accounts the admin has disabled
+      if (account?.provider && account.provider !== "credentials" && user?.email) {
+        try {
+          await ensureSchema()
+          const r = await pool.query("SELECT is_active FROM users WHERE LOWER(email) = LOWER($1)", [user.email])
+          if (r.rows[0] && r.rows[0].is_active === false) {
+            return `/auth/login?error=${ACCOUNT_DISABLED_ERROR}`
+          }
+        } catch (e) {
+          console.warn("[auth] Could not check account status on sign in:", e)
+        }
+      }
+      return true
+    },
+
     async jwt({ token, user }: any) {
       // On initial sign-in, persist user id into the JWT token
       if (user) {
         token.id = user.id
+        token.statusCheckedAt = 0
+      }
+
+      // Periodically refresh account status (enabled/disabled) and grade from the DB
+      if (token?.id && Date.now() - Number(token.statusCheckedAt || 0) > ACCOUNT_STATUS_REFRESH_MS) {
+        try {
+          await ensureSchema()
+          const r = await pool.query("SELECT is_active, grade, name FROM users WHERE id = $1", [token.id])
+          if (r.rows.length === 0) {
+            token.disabled = true
+          } else {
+            token.disabled = r.rows[0].is_active === false
+            token.grade = r.rows[0].grade ?? null
+            if (r.rows[0].name) token.name = r.rows[0].name
+          }
+          token.statusCheckedAt = Date.now()
+        } catch (e) {
+          console.warn("[auth] Could not refresh account status:", e)
+        }
       }
       return token
     },
@@ -239,6 +296,9 @@ export const authOptions: NextAuthOptions = {
       // Populate session.user.id from the JWT token
       if (session.user && token?.id) {
         session.user.id = token.id
+        session.user.grade = token.grade ?? null
+        session.user.disabled = Boolean(token.disabled)
+        if (token.name) session.user.name = token.name
       }
       return session
     },
