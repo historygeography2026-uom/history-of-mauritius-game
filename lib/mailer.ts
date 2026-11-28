@@ -3,17 +3,35 @@ import nodemailer from "nodemailer"
 /**
  * Outgoing e-mail (registration OTP codes).
  *
- * Configure with environment variables, e.g. for the project Gmail account
- * (requires a Google "App password", not the normal Gmail password):
- *   SMTP_HOST=smtp.gmail.com
- *   SMTP_PORT=465
- *   SMTP_USER=historygeography2026@gmail.com
- *   SMTP_PASS=<16-character app password>
+ * Recommended (HTTPS API — no Gmail blocking, no SMTP port issues on Render):
+ *   BREVO_API_KEY=xkeysib-...
+ *   MAIL_FROM_EMAIL=historygeography2026@gmail.com
+ *   MAIL_FROM_NAME=Mauritius Learning Hub
+ *
+ * Optional SMTP fallback:
+ *   SMTP_HOST=smtp-relay.brevo.com (or smtp.gmail.com)
+ *   SMTP_PORT=587 (or 465)
+ *   SMTP_USER=...
+ *   SMTP_PASS=...
  *   SMTP_FROM="Mauritius Learning Hub <historygeography2026@gmail.com>"
  */
 
-export function isMailerConfigured(): boolean {
+function getBrevoSender() {
+  const email = (process.env.MAIL_FROM_EMAIL || process.env.SMTP_USER || "").trim()
+  const name = (process.env.MAIL_FROM_NAME || "Mauritius Learning Hub").trim()
+  return { email, name }
+}
+
+export function isBrevoConfigured(): boolean {
+  return Boolean(process.env.BREVO_API_KEY?.trim() && getBrevoSender().email)
+}
+
+export function isSmtpConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+}
+
+export function isMailerConfigured(): boolean {
+  return isBrevoConfigured() || isSmtpConfigured()
 }
 
 let transporter: nodemailer.Transporter | null = null
@@ -31,17 +49,48 @@ function getTransporter() {
   return transporter
 }
 
-export async function sendMail(to: string, subject: string, html: string, text: string) {
-  if (!isMailerConfigured()) {
-    throw new Error("SMTP is not configured")
-  }
-  await getTransporter().sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-    to,
-    subject,
-    text,
-    html,
+async function sendViaBrevo(to: string, subject: string, html: string, text: string) {
+  const apiKey = process.env.BREVO_API_KEY!.trim()
+  const sender = getBrevoSender()
+
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "api-key": apiKey,
+      "content-type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    }),
   })
+
+  if (!response.ok) {
+    const errBody = await response.text().catch(() => "")
+    throw new Error(`Brevo API error (${response.status}): ${errBody || response.statusText}`)
+  }
+}
+
+export async function sendMail(to: string, subject: string, html: string, text: string) {
+  if (isBrevoConfigured()) {
+    await sendViaBrevo(to, subject, html, text)
+    return
+  }
+  if (isSmtpConfigured()) {
+    await getTransporter().sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to,
+      subject,
+      text,
+      html,
+    })
+    return
+  }
+  throw new Error("Email provider is not configured (set BREVO_API_KEY + MAIL_FROM_EMAIL, or SMTP_* variables)")
 }
 
 function escapeHtml(s: string) {

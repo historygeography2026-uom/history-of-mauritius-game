@@ -46,7 +46,7 @@ Common variables:
 - `NEXTAUTH_SECRET`
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` if Google OAuth is enabled
 - `RENDER_DISK_PATH` on Render for persistent image storage
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` for email OTP verification during student registration (for Gmail, create a 16-character Google App Password)
+- `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` for email OTP verification during student registration (recommended; free Brevo HTTPS API, or optional `SMTP_*` fallback)
 
 For Google OAuth, the authorized redirect URI in Google Cloud must match your public app URL exactly:
 

@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     }
 
     if (!isMailerConfigured()) {
-      console.error("[auth/register/request-otp] SMTP_* environment variables are not set")
+      console.error("[auth/register/request-otp] Email provider not configured (set BREVO_API_KEY + MAIL_FROM_EMAIL, or SMTP_*)")
       return NextResponse.json(
         { error: "Registration is temporarily unavailable (email service not configured). Please contact the administrator." },
         { status: 503 }
