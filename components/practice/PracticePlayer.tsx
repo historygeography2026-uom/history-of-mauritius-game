@@ -419,7 +419,7 @@ function PracticePlayContent({ basePath }: { basePath: string }) {
       </QuestionErrorBoundary>
       {currentQuestion.is_review && (
         <div className="pointer-events-none fixed bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-amber-300 bg-amber-100/95 px-4 py-1.5 text-xs font-extrabold text-amber-900 shadow-md">
-          ?? Review: you missed this one last time
+          {"\uD83D\uDD01"} Review: you missed this one last time
         </div>
       )}
     </>
