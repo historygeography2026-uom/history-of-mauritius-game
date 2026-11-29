@@ -95,6 +95,7 @@ function ProfileContent() {
   const [editGrade, setEditGrade] = useState("")
   const [saving, setSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
+  const [avatarError, setAvatarError] = useState(false)
 
   useEffect(() => {
     if (status !== "authenticated" || session?.user?.disabled) {
@@ -251,10 +252,12 @@ function ProfileContent() {
         <Card className="kid-card border-sky-200 bg-white/95 p-5 sm:p-6 shadow-md">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              {profile.image ? (
+              {profile.image && !avatarError ? (
                 <img
                   src={profile.image}
                   alt={profile.name || "Student avatar"}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
                   className="h-16 w-16 rounded-2xl object-cover border-2 border-sky-200 shadow-sm"
                 />
               ) : (

@@ -293,7 +293,7 @@ export async function POST(request: NextRequest) {
     const questionId = questionResult.rows[0].id
 
     // Insert answer data based on type
-    if (type === "mcq" && answer_data?.options) {
+    if (cleanType === "mcq" && answer_data?.options) {
       for (const [index, option] of answer_data.options.entries()) {
         await pool.query(
           `INSERT INTO mcq_options (question_id, option_order, option_text, is_correct)
@@ -301,7 +301,7 @@ export async function POST(request: NextRequest) {
           [questionId, index, option.text, option.is_correct]
         )
       }
-    } else if (type === "matching" && answer_data?.pairs) {
+    } else if (cleanType === "matching" && answer_data?.pairs) {
       for (const [index, pair] of answer_data.pairs.entries()) {
         await pool.query(
           `INSERT INTO matching_pairs (question_id, pair_order, left_item, right_item)
@@ -309,14 +309,14 @@ export async function POST(request: NextRequest) {
           [questionId, index, pair.left, pair.right]
         )
       }
-    } else if (type === "fill" && answer_data?.answers) {
+    } else if (cleanType === "fill" && answer_data?.answers) {
       for (const answer of answer_data.answers) {
         await pool.query(
           `INSERT INTO fill_answers (question_id, answer_text) VALUES ($1, $2)`,
           [questionId, answer]
         )
       }
-    } else if (type === "reorder" && answer_data?.items) {
+    } else if (cleanType === "reorder" && answer_data?.items) {
       for (const [index, item] of answer_data.items.entries()) {
         await pool.query(
           `INSERT INTO reorder_items (question_id, item_order, item_text, correct_position)
@@ -324,7 +324,7 @@ export async function POST(request: NextRequest) {
           [questionId, index, item.text, item.correct_position]
         )
       }
-    } else if (type === "truefalse" && answer_data) {
+    } else if (cleanType === "truefalse" && answer_data) {
       await pool.query(
         `INSERT INTO truefalse_answers (question_id, correct_answer, explanation)
          VALUES ($1, $2, $3)`,
@@ -347,9 +347,17 @@ export async function PUT(request: NextRequest) {
   try {
     const body = await request.json()
     const { id, subject, level, type, question_text, instruction, image_url, timer_seconds, answer_data } = body
-    const cleanSubj = String(subject || "history").toLowerCase()
+    const cleanSubj = String(subject || "history").toLowerCase().trim()
     const cleanLevel = Number(level) || 1
-    const cleanType = String(type || "mcq").toLowerCase()
+    const cleanType = String(type || "mcq").toLowerCase().trim()
+
+    if (cleanType === "fill") {
+      const cleanedFill = splitFillAnswers(answer_data?.answers)
+      if (cleanedFill.length === 0) {
+        return NextResponse.json({ error: "Fill questions require at least one answer" }, { status: 400 })
+      }
+      answer_data.answers = cleanedFill
+    }
 
     // Get IDs with case-insensitive search and safe fallback
     const [subjectResult, levelResult, typeResult] = await Promise.all([
@@ -403,7 +411,7 @@ export async function PUT(request: NextRequest) {
       ])
 
       // Insert new answer data (same as POST)
-      if (type === "mcq" && answer_data?.options) {
+      if (cleanType === "mcq" && answer_data?.options) {
         for (const [index, option] of answer_data.options.entries()) {
           await client.query(
             `INSERT INTO mcq_options (question_id, option_order, option_text, is_correct)
@@ -411,7 +419,7 @@ export async function PUT(request: NextRequest) {
             [id, index, option.text, option.is_correct]
           )
         }
-      } else if (type === "matching" && answer_data?.pairs) {
+      } else if (cleanType === "matching" && answer_data?.pairs) {
         for (const [index, pair] of answer_data.pairs.entries()) {
           await client.query(
             `INSERT INTO matching_pairs (question_id, pair_order, left_item, right_item)
@@ -419,14 +427,14 @@ export async function PUT(request: NextRequest) {
             [id, index, pair.left, pair.right]
           )
         }
-      } else if (type === "fill" && answer_data?.answers) {
+      } else if (cleanType === "fill" && answer_data?.answers) {
         for (const answer of splitFillAnswers(answer_data.answers)) {
           await client.query(
             `INSERT INTO fill_answers (question_id, answer_text) VALUES ($1, $2)`,
             [id, answer]
           )
         }
-      } else if (type === "reorder" && answer_data?.items) {
+      } else if (cleanType === "reorder" && answer_data?.items) {
         for (const [index, item] of answer_data.items.entries()) {
           await client.query(
             `INSERT INTO reorder_items (question_id, item_order, item_text, correct_position)
@@ -434,7 +442,7 @@ export async function PUT(request: NextRequest) {
             [id, index, item.text, item.correct_position]
           )
         }
-      } else if (type === "truefalse" && answer_data) {
+      } else if (cleanType === "truefalse" && answer_data) {
         await client.query(
           `INSERT INTO truefalse_answers (question_id, correct_answer, explanation)
            VALUES ($1, $2, $3)`,

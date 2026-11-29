@@ -170,7 +170,7 @@ export async function GET(request: Request) {
       `SELECT ps.id, ps.unit_id, ps.questions_served, ps.started_at, pu.unit_no, pu.unit_name
        FROM practice_sessions ps
        JOIN practice_units pu ON ps.unit_id = pu.id
-       WHERE ps.id = $1 AND ps.student_id = $2`,
+       WHERE ps.id = $1 AND ps.student_id = $2 AND ps.ended_at IS NULL`,
       [sessionId, student.id]
     )
 
@@ -194,14 +194,14 @@ export async function GET(request: Request) {
     const questionsRes = await pool.query(
       `SELECT id, question_type, question_text, instruction, image_url, answer_data
        FROM practice_questions
-       WHERE id = ANY($1::int[])`,
+       WHERE id = ANY($1::bigint[])`,
       [questionIds]
     )
 
     // Preserve the served questions order
     const clientQuestions = questionIds
       .map((id) => {
-        const q = questionsRes.rows.find((row) => row.id === id)
+        const q = questionsRes.rows.find((row) => Number(row.id) === Number(id))
         if (!q) return null
         const sanitized: any = {
           id: q.id,

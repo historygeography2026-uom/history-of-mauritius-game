@@ -265,15 +265,19 @@ export const authOptions: NextAuthOptions = {
       return true
     },
 
-    async jwt({ token, user }: any) {
+    async jwt({ token, user, trigger }: any) {
       // On initial sign-in, persist user id into the JWT token
       if (user) {
         token.id = user.id
         token.statusCheckedAt = 0
       }
 
-      // Periodically refresh account status (enabled/disabled) and grade from the DB
-      if (token?.id && Date.now() - Number(token.statusCheckedAt || 0) > ACCOUNT_STATUS_REFRESH_MS) {
+      // Periodically refresh account status (enabled/disabled) and grade from the DB,
+      // or immediately when the client calls updateSession() (e.g. after editing profile/grade).
+      if (
+        token?.id &&
+        (trigger === "update" || Date.now() - Number(token.statusCheckedAt || 0) > ACCOUNT_STATUS_REFRESH_MS)
+      ) {
         try {
           await ensureSchema()
           const r = await pool.query("SELECT is_active, grade, name FROM users WHERE id = $1", [token.id])
