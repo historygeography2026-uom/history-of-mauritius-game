@@ -405,13 +405,15 @@ async function getWrongAnswers(
     paramIdx++
   }
 
-  // Academic year filter
+  // Academic year filter (sargable UTC timestamp range so PostgreSQL can use attempted_at indexes)
   const year = parseYear(yearParam)
   if (year !== null) {
-    conditions.push(`EXTRACT(YEAR FROM pa.attempted_at) = $${paramIdx}`)
-    totalConditions.push(`EXTRACT(YEAR FROM attempted_at) = $${paramIdx}`)
-    params.push(year)
-    paramIdx++
+    const startIso = `${year}-01-01T00:00:00Z`
+    const endIso = `${year + 1}-01-01T00:00:00Z`
+    conditions.push(`pa.attempted_at >= $${paramIdx}::timestamptz AND pa.attempted_at < $${paramIdx + 1}::timestamptz`)
+    totalConditions.push(`attempted_at >= $${paramIdx}::timestamptz AND attempted_at < $${paramIdx + 1}::timestamptz`)
+    params.push(startIso, endIso)
+    paramIdx += 2
   }
 
   if (range === '7d') {
@@ -514,9 +516,12 @@ async function getWrongAnswerDetail(questionIdParam: string | null, yearParam: s
   }
 
   const year = parseYear(yearParam)
-  const attemptParams: any[] = year !== null ? [questionId, year] : [questionId]
-  const yearClause = year !== null ? ' AND EXTRACT(YEAR FROM pa.attempted_at) = $2' : ''
-  const yearClausePlain = year !== null ? ' AND EXTRACT(YEAR FROM attempted_at) = $2' : ''
+  const attemptParams: any[] =
+    year !== null ? [questionId, `${year}-01-01T00:00:00Z`, `${year + 1}-01-01T00:00:00Z`] : [questionId]
+  const yearClause =
+    year !== null ? " AND pa.attempted_at >= $2::timestamptz AND pa.attempted_at < $3::timestamptz" : ""
+  const yearClausePlain =
+    year !== null ? " AND attempted_at >= $2::timestamptz AND attempted_at < $3::timestamptz" : ""
 
   // Get question info
   const questionResult = await pool.query(

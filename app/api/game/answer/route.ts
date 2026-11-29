@@ -24,6 +24,9 @@ const clip = (v: unknown) => String(v ?? "").slice(0, MAX_STR)
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions)
+  if (session?.user?.disabled) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 })
+  }
   const studentId = session?.user?.id ? parseInt(session.user.id) : null
 
   try {

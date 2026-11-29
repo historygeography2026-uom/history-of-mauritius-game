@@ -34,3 +34,21 @@ CREATE TABLE IF NOT EXISTS app_settings (
 -- Speeds up "questions this student previously got wrong" (adaptive practice)
 CREATE INDEX IF NOT EXISTS idx_pa_student_question_time
   ON practice_attempts(student_id, question_id, attempted_at DESC);
+
+-- Search & analytics performance indexes across normalized tables
+CREATE INDEX IF NOT EXISTS idx_users_email_lower
+  ON users(LOWER(email));
+CREATE INDEX IF NOT EXISTS idx_users_active_grade
+  ON users(is_active, grade);
+CREATE INDEX IF NOT EXISTS idx_pa_attempted_at
+  ON practice_attempts(attempted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pa_wrong_time
+  ON practice_attempts(attempted_at DESC, question_id) WHERE NOT is_correct;
+CREATE INDEX IF NOT EXISTS idx_ps_student_started
+  ON practice_sessions(student_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_leaderboard_user_id
+  ON leaderboard(user_id);
+CREATE INDEX IF NOT EXISTS idx_accounts_user_id
+  ON accounts(user_id);
+CREATE INDEX IF NOT EXISTS idx_ga_wrong_time
+  ON game_attempts(attempted_at DESC, question_id) WHERE NOT is_correct;

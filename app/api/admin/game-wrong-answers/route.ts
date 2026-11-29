@@ -90,8 +90,10 @@ async function getWrongAnswers(
   }
   const year = parseYear(yearParam)
   if (year !== null) {
-    params.push(year)
-    conditions.push(`EXTRACT(YEAR FROM ga.attempted_at) = $${params.length}`)
+    params.push(`${year}-01-01T00:00:00Z`, `${year + 1}-01-01T00:00:00Z`)
+    conditions.push(
+      `ga.attempted_at >= $${params.length - 1}::timestamptz AND ga.attempted_at < $${params.length}::timestamptz`
+    )
   }
   if (range === "7d") conditions.push(`ga.attempted_at > NOW() - INTERVAL '7 days'`)
   else if (range === "30d") conditions.push(`ga.attempted_at > NOW() - INTERVAL '30 days'`)
@@ -209,10 +211,16 @@ async function getWrongAnswerDetail(questionIdParam: string | null, yearParam: s
     }
   }
 
-  const distParams = year !== null ? [questionId, q.question_type, year] : [questionId, q.question_type]
-  const statsParams = year !== null ? [questionId, year] : [questionId]
-  const distYearClause = year !== null ? " AND EXTRACT(YEAR FROM ga.attempted_at) = $3" : ""
-  const statsYearClause = year !== null ? " AND EXTRACT(YEAR FROM attempted_at) = $2" : ""
+  const distParams =
+    year !== null
+      ? [questionId, q.question_type, `${year}-01-01T00:00:00Z`, `${year + 1}-01-01T00:00:00Z`]
+      : [questionId, q.question_type]
+  const statsParams =
+    year !== null ? [questionId, `${year}-01-01T00:00:00Z`, `${year + 1}-01-01T00:00:00Z`] : [questionId]
+  const distYearClause =
+    year !== null ? " AND ga.attempted_at >= $3::timestamptz AND ga.attempted_at < $4::timestamptz" : ""
+  const statsYearClause =
+    year !== null ? " AND attempted_at >= $2::timestamptz AND attempted_at < $3::timestamptz" : ""
 
   const [distribution, stats] = await Promise.all([
     pool.query(

@@ -1,7 +1,6 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getActiveStudent } from "@/lib/session-user"
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -197,16 +196,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    // Require authentication to submit scores
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    // Require an active (enabled) authenticated student to submit scores
+    const student = await getActiveStudent()
+    if (!student) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const body = await request.json()
     const { player_name, subject, level, total_points, stars_earned, questions_completed, total_questions, timed_out } = body
     // Use session user_id instead of trusting client-provided value
-    const user_id = session.user.id
+    const user_id = String(student.id)
 
     if (!player_name || !subject || !level) {
       return NextResponse.json({ error: "player_name, subject, and level are required" }, { status: 400 })

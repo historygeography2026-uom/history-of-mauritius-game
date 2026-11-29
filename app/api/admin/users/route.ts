@@ -35,28 +35,39 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Try to load last activity: prefer game activity, fall back to login session time
+    // Try to load last activity: game leaderboard, optional user_progress, practice attempts, sessions
     let activityMap = new Map<number, string | null>()
+    const mergeLastSeen = (uid: number, ts: string | null) => {
+      if (!Number.isInteger(uid) || !ts) return
+      const existing = activityMap.get(uid)
+      if (!existing || new Date(ts).getTime() > new Date(existing).getTime()) {
+        activityMap.set(uid, ts)
+      }
+    }
+
+    try {
+      const lb = await pool.query(
+        `SELECT user_id, MAX(created_at) AS last_seen FROM leaderboard WHERE user_id ~ '^[0-9]+$' GROUP BY user_id`
+      )
+      for (const row of lb.rows) mergeLastSeen(Number(row.user_id), row.last_seen ?? null)
+    } catch (e) {
+      console.warn("[admin/users] Could not load activity from leaderboard table:", e)
+    }
+
     try {
       const act = await pool.query(
         `SELECT user_id, MAX(last_attempted_at) AS last_seen FROM user_progress GROUP BY user_id`
       )
-      for (const row of act.rows) activityMap.set(Number(row.user_id), row.last_seen ?? null)
-    } catch (e) {
-      console.warn("[admin/users] Could not load activity from user_progress table:", e)
+      for (const row of act.rows) mergeLastSeen(Number(row.user_id), row.last_seen ?? null)
+    } catch {
+      // user_progress table is optional in older/Render deployments
     }
 
     try {
       const pract = await pool.query(
         `SELECT student_id AS user_id, MAX(attempted_at) AS last_seen FROM practice_attempts WHERE student_id IS NOT NULL GROUP BY student_id`
       )
-      for (const row of pract.rows) {
-        const existing = activityMap.get(Number(row.user_id))
-        const pDate = new Date(row.last_seen).getTime()
-        if (!existing || pDate > new Date(existing).getTime()) {
-          activityMap.set(Number(row.user_id), row.last_seen ?? null)
-        }
-      }
+      for (const row of pract.rows) mergeLastSeen(Number(row.user_id), row.last_seen ?? null)
     } catch (e) {
       console.warn("[admin/users] Could not load activity from practice_attempts table:", e)
     }

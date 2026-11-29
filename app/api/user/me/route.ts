@@ -14,7 +14,9 @@ export async function GET() {
   try {
     await ensureSchema()
 
-    const [userRes, gameProgressRes, practiceUnitsRes, recentSessionsRes] = await Promise.all([
+    const studentIdText = String(student.id)
+
+    const [userRes, gameProgressRes, lbProgressRes, practiceUnitsRes, recentSessionsRes] = await Promise.all([
       pool.query(
         `SELECT id, name, email, image, grade, created_at FROM users WHERE id = $1`,
         [student.id]
@@ -25,6 +27,21 @@ export async function GET() {
          WHERE user_id = $1
          ORDER BY subject_name, level_number`,
         [student.id]
+      ).catch(() => ({ rows: [] as any[] })),
+      pool.query(
+        `SELECT LOWER(s.name) AS subject_name,
+                l.level_number::int AS level_number,
+                COALESCE(MAX(lb.stars_earned), 0)::int AS stars_earned,
+                BOOL_OR(NOT COALESCE(lb.timed_out, false) AND COALESCE(lb.stars_earned, 0) > 0) AS is_completed,
+                COALESCE(MAX(lb.total_points), 0)::int AS best_score,
+                MAX(lb.created_at) AS last_attempted_at
+         FROM leaderboard lb
+         JOIN subjects s ON lb.subject_id = s.id
+         JOIN levels l ON lb.level_id = l.id
+         WHERE lb.user_id = $1
+         GROUP BY LOWER(s.name), l.level_number
+         ORDER BY LOWER(s.name), l.level_number`,
+        [studentIdText]
       ).catch(() => ({ rows: [] as any[] })),
       pool.query(
         `WITH latest AS (
@@ -84,7 +101,7 @@ export async function GET() {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    // Optional leaderboard aggregate (columns vary across older migrations, so guard cleanly)
+    // Leaderboard aggregate (leaderboard.user_id is TEXT on Render DB)
     let leaderboardSummary = { games_played: 0, best_points: 0, total_points: 0 }
     try {
       const lbRes = await pool.query(
@@ -93,7 +110,7 @@ export async function GET() {
                 COALESCE(SUM(total_points), 0)::int AS total_points
          FROM leaderboard
          WHERE user_id = $1`,
-        [student.id]
+        [studentIdText]
       )
       if (lbRes.rows[0]) leaderboardSummary = lbRes.rows[0]
     } catch {
@@ -113,8 +130,12 @@ export async function GET() {
     const toReview = units.reduce((s, u) => s + u.to_review, 0)
     const unitsMastered = units.filter((u) => u.total_questions > 0 && u.completion_pct >= 90).length
 
-    const totalStars = gameProgressRes.rows.reduce((s, r) => s + (Number(r.stars_earned) || 0), 0)
-    const levelsCompleted = gameProgressRes.rows.filter((r) => r.is_completed).length
+    // Use user_progress when populated, otherwise derive per-level game progress from leaderboard
+    const effectiveGameProgress =
+      gameProgressRes.rows.length > 0 ? gameProgressRes.rows : lbProgressRes.rows
+
+    const totalStars = effectiveGameProgress.reduce((s, r) => s + (Number(r.stars_earned) || 0), 0)
+    const levelsCompleted = effectiveGameProgress.filter((r) => r.is_completed).length
 
     return NextResponse.json({
       profile: userRes.rows[0],
@@ -122,7 +143,7 @@ export async function GET() {
         total_stars: totalStars,
         levels_completed: levelsCompleted,
         ...leaderboardSummary,
-        progress: gameProgressRes.rows,
+        progress: effectiveGameProgress,
       },
       practice: {
         summary: {

@@ -1,18 +1,17 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getActiveStudent } from "@/lib/session-user"
 
 export async function GET(request: Request) {
-  // Require authentication
-  const session = await getServerSession(authOptions)
-  if (!session?.user) {
+  // Require an active (enabled) authenticated student
+  const student = await getActiveStudent()
+  if (!student) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
   const { searchParams } = new URL(request.url)
   // Always use the authenticated user's ID — ignore client-provided user_id
-  const userId = session.user.id
+  const userId = String(student.id)
   const subject = searchParams.get("subject")
   const limitParam = searchParams.get("limit")
   const limit = Math.min(Number.parseInt(limitParam || "50"), 200)
