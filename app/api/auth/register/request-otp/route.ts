@@ -8,6 +8,7 @@ import { isMailerConfigured, sendOtpEmail } from "@/lib/mailer"
 import { hashOtp, OTP_MINUTES_VALID } from "@/lib/otp"
 
 const RESEND_COOLDOWN_SECONDS = 60
+const OTP_LIMIT_PER_IP_PER_HOUR = 5
 
 /**
  * Step 1 of registration: validate details, store them as a pending
@@ -17,8 +18,9 @@ const RESEND_COOLDOWN_SECONDS = 60
  */
 export async function POST(request: Request) {
   try {
+    // Per-IP limit (5 OTP requests/hour per unique IP); other IPs/devices have independent buckets.
     const clientIp = getClientIp(request)
-    if (!checkRateLimit(clientIp + ":register-otp", 8, 60 * 60 * 1000)) {
+    if (!checkRateLimit(clientIp + ":register-otp", OTP_LIMIT_PER_IP_PER_HOUR, 60 * 60 * 1000)) {
       return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 })
     }
 

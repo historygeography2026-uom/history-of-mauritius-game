@@ -54,7 +54,12 @@ export function clearRateLimit(identifier: string) {
  */
 export function getClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")
-  const ip = forwarded ? forwarded.split(",")[0] : request.headers.get("x-real-ip") || "unknown"
+  const ip =
+    (forwarded ? forwarded.split(",")[0] : null) ||
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("true-client-ip") ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
   return ip.trim()
 }
 
