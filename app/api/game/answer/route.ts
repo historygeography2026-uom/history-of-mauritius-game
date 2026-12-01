@@ -1,7 +1,6 @@
 import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getActiveStudent } from "@/lib/session-user"
 import { matchesFillAnswer } from "@/lib/fill-answers"
 
 /**
@@ -23,23 +22,17 @@ const normalizeText = (text: string) =>
 const clip = (v: unknown) => String(v ?? "").slice(0, MAX_STR)
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions)
-  if (session?.user?.disabled) {
+  const student = await getActiveStudent()
+  if (!student) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 })
   }
-  const studentId = session?.user?.id ? parseInt(session.user.id) : null
+  const studentId = student.id
 
   try {
     const body = await request.json().catch(() => null)
     const questionId = Number(body?.question_id)
     const rawAnswer = body?.student_answer
-    const rawGuestToken = body?.guest_token
-
-    // Validate guest_token format if student is not logged in (must be a valid UUID)
-    const validGuestToken =
-      !studentId && rawGuestToken && typeof rawGuestToken === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawGuestToken)
-        ? rawGuestToken
-        : null
+    const validGuestToken = null
 
     if (!Number.isInteger(questionId) || questionId <= 0) {
       return NextResponse.json({ ok: false }, { status: 400 })

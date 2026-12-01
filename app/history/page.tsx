@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card"
 import { ArrowLeft, Trophy, Star, Clock, TrendingUp, Target, Calendar, AlertTriangle, BarChart3, LineChart as LineChartIcon } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { DodoIcon } from "@/components/ui/dodo-icon"
+import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
 
 export const dynamic = 'force-dynamic'
 
@@ -286,28 +287,13 @@ export default function AttemptHistoryPage() {
 
   const trend = getTrend()
 
-  if (!session?.user) {
+  if (!session?.user || session.user.disabled) {
     return (
-      <div className="min-h-screen bg-transparent p-4 md:p-8">
-        <div className="mx-auto max-w-4xl relative z-10">
-          <Link href="/">
-            <Button className="kid-btn mb-6 bg-gradient-to-r from-secondary via-secondary/80 to-secondary hover:shadow-lg hover:shadow-secondary/50 text-white font-bold transition-all duration-300 hover:scale-105 px-6 py-3">
-              <ArrowLeft className="mr-2 h-5 w-5" />
-              Back Home
-            </Button>
-          </Link>
-          <Card className="kid-card p-8 text-center bg-white/90 backdrop-blur-sm">
-            <div className="text-5xl mb-3 animate-bounce-gentle emoji-icon">🔒</div>
-            <p className="text-lg text-muted-foreground">Please log in to see your attempt history.</p>
-            <Link href="/auth/login">
-              <Button className="kid-btn mt-4 bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700 text-white font-bold shadow-lg flex items-center justify-center gap-2 mx-auto">
-                <DodoIcon size={20} />
-                <span>Log In</span>
-              </Button>
-            </Link>
-          </Card>
-        </div>
-      </div>
+      <PracticeLoginGate
+        redirectTo="/history"
+        title="My Progress"
+        disabled={Boolean(session?.user?.disabled)}
+      />
     )
   }
 

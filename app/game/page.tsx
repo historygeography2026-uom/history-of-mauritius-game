@@ -17,6 +17,7 @@ import { useAchievements } from "@/hooks/use-achievements"
 import { saveProgress } from "@/components/progress-map"
 import { useSession } from "next-auth/react"
 import { getGuestToken } from "@/lib/guest-identity"
+import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
 
 // Dynamically import heavy game components — only the active type loads
 const MultipleChoiceGame = dynamic(() => import("@/components/multiple-choice-game"), { ssr: false })
@@ -630,7 +631,17 @@ const GamePage = () => {
     [currentQuestionIndex, mixedQuestions.length]
   )
 
-  if (loading) {
+  if (sessionStatus === "unauthenticated" || session?.user?.disabled) {
+    return (
+      <PracticeLoginGate
+        redirectTo={`/game?subject=${encodeURIComponent(subject)}&level=${encodeURIComponent(level)}`}
+        title="Game Mode"
+        disabled={Boolean(session?.user?.disabled)}
+      />
+    )
+  }
+
+  if (sessionStatus === "loading" || loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Card className="p-8 text-center">
@@ -659,46 +670,12 @@ const GamePage = () => {
   }
 
   if (error) {
-    const isNotLoggedIn = sessionStatus === "unauthenticated"
     return (
       <div className="flex items-center justify-center min-h-screen p-4">
-        {isNotLoggedIn ? (
-          <Card className="kid-card p-8 text-center max-w-md w-full border-2 border-primary/30">
-            <div className="text-6xl mb-3 animate-bounce">🔒</div>
-            <h2 className="kid-heading text-2xl mb-2">Login Required!</h2>
-            <p className="text-slate-600 mb-6 text-sm leading-relaxed">
-              You need to{" "}
-              <span className="font-bold text-primary">register or log in</span> to
-              attempt questions. Create a free account to start playing and track your
-              progress!
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button
-                className="kid-btn bg-gradient-to-r from-primary via-purple-500 to-secondary hover:shadow-lg hover:shadow-primary/50 text-white font-bold px-6 py-3"
-                onClick={() => router.push("/auth/sign-up")}
-              >
-                🚀 Register for Free
-              </Button>
-              <Button
-                className="kid-btn bg-gradient-to-r from-secondary via-secondary/80 to-secondary hover:shadow-lg hover:shadow-secondary/50 text-white font-bold px-6 py-3"
-                onClick={() => router.push("/auth/login")}
-              >
-                🔑 Log In
-              </Button>
-            </div>
-            <button
-              className="mt-5 text-xs text-slate-400 hover:text-primary underline transition-colors"
-              onClick={() => router.push("/")}
-            >
-              ← Back to Home
-            </button>
-          </Card>
-        ) : (
-          <Card className="p-8 text-center max-w-md w-full border-red-500">
-            <p className="text-red-600 mb-4">{error}</p>
-            <Button onClick={() => router.push("/")}>Back to Home</Button>
-          </Card>
-        )}
+        <Card className="p-8 text-center max-w-md w-full border-red-500">
+          <p className="text-red-600 mb-4">{error}</p>
+          <Button onClick={() => router.push("/")}>Back to Home</Button>
+        </Card>
       </div>
     )
   }
