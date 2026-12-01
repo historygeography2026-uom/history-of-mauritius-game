@@ -2,6 +2,12 @@ import { pool } from "@/lib/db"
 import { hashPassword } from "@/lib/auth-utils"
 import { verifyAdminToken } from "@/lib/admin-auth"
 import { ensureSchema, parseGrade } from "@/lib/schema"
+import {
+  getDefaultActiveUntil,
+  isAccessExpired,
+  parseIsoDate,
+  setCachedAccountStatus,
+} from "@/lib/account-access"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET(request: NextRequest) {
@@ -12,7 +18,9 @@ export async function GET(request: NextRequest) {
     await ensureSchema()
     // Always fetch base users first — this must succeed
     const usersResult = await pool.query(
-      `SELECT id, name, email, (password_hash IS NOT NULL) AS has_password, grade, is_active, created_at, updated_at
+      `SELECT id, name, email, (password_hash IS NOT NULL) AS has_password,
+              grade, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until,
+              created_at, updated_at
        FROM users ORDER BY created_at DESC`
     )
 
@@ -123,7 +131,8 @@ export async function POST(request: NextRequest) {
   if (authError) return authError
 
   try {
-    const { name, email, password, grade } = await request.json()
+    const body = await request.json()
+    const { name, email, password, grade } = body
 
     if (!email || typeof email !== "string" || !email.includes("@")) {
       return NextResponse.json({ error: "A valid email is required" }, { status: 400 })
@@ -133,10 +142,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 })
     }
 
+    // active_until: omitted => default 31 Dec of current year; null/"" => No expiry; otherwise YYYY-MM-DD
+    let activeUntil: string | null = getDefaultActiveUntil()
+    if ("active_until" in body) {
+      if (body.active_until === null || body.active_until === "") {
+        activeUntil = null
+      } else {
+        const parsed = parseIsoDate(body.active_until)
+        if (!parsed) {
+          return NextResponse.json({ error: "Invalid Access Until date (use YYYY-MM-DD)" }, { status: 400 })
+        }
+        activeUntil = parsed
+      }
+    }
+
     await ensureSchema()
     const normalizedEmail = email.toLowerCase().trim()
 
-    const existing = await pool.query("SELECT id FROM users WHERE email = $1", [normalizedEmail])
+    const existing = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [normalizedEmail])
     if (existing.rows.length > 0) {
       return NextResponse.json({ error: "A user with that email already exists" }, { status: 409 })
     }
@@ -145,10 +168,10 @@ export async function POST(request: NextRequest) {
 
     // Admin-created accounts are trusted: active immediately, no OTP needed
     const result = await pool.query(
-      `INSERT INTO users (name, email, password_hash, grade, is_active, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, TRUE, NOW(), NOW())
-       RETURNING id, name, email, grade, is_active, created_at, updated_at`,
-      [name?.trim() || null, normalizedEmail, passwordHash, parseGrade(grade)]
+      `INSERT INTO users (name, email, password_hash, grade, is_active, active_until, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, TRUE, $5::date, NOW(), NOW())
+       RETURNING id, name, email, grade, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, created_at, updated_at`,
+      [name?.trim() || null, normalizedEmail, passwordHash, parseGrade(grade), activeUntil]
     )
 
     return NextResponse.json(result.rows[0], { status: 201 })
@@ -179,6 +202,9 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
+    // Immediately revoke any active session in memory
+    setCachedAccountStatus(normalizedUserId, { isActive: false, activeUntil: null })
+
     return NextResponse.json({ message: "User deleted successfully", user: result.rows[0] })
   } catch (error) {
     console.error("[admin/users] Error deleting user:", error)
@@ -199,18 +225,77 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "A valid userId is required" }, { status: 400 })
     }
 
-    // Enable / disable an account
-    if (typeof body.is_active === "boolean") {
+    // Enable / disable an account and/or update Access Until date (instantaneous 0-second effect)
+    const hasIsActive = typeof body.is_active === "boolean"
+    const hasActiveUntil = "active_until" in body
+
+    if (hasIsActive || hasActiveUntil) {
       await ensureSchema()
-      const r = await pool.query(
-        "UPDATE users SET is_active = $1, updated_at = NOW() WHERE id = $2 RETURNING id, email, name, is_active",
-        [body.is_active, normalizedUserId]
+
+      let explicitActiveUntil: string | null | undefined = undefined
+      if (hasActiveUntil) {
+        if (body.active_until === null || body.active_until === "") {
+          explicitActiveUntil = null
+        } else {
+          const parsed = parseIsoDate(body.active_until)
+          if (!parsed) {
+            return NextResponse.json({ error: "Invalid Access Until date (use YYYY-MM-DD)" }, { status: 400 })
+          }
+          explicitActiveUntil = parsed
+        }
+      }
+
+      const cur = await pool.query(
+        `SELECT id, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until
+         FROM users WHERE id = $1`,
+        [normalizedUserId]
       )
-      if (r.rows.length === 0) return NextResponse.json({ error: "User not found" }, { status: 404 })
-      return NextResponse.json({
-        message: body.is_active ? "Account enabled" : "Account disabled",
-        user: r.rows[0],
+      if (cur.rows.length === 0) return NextResponse.json({ error: "User not found" }, { status: 404 })
+
+      const currentRow = cur.rows[0]
+      const nextIsActive: boolean = hasIsActive ? Boolean(body.is_active) : currentRow.is_active !== false
+      let nextActiveUntil: string | null =
+        explicitActiveUntil !== undefined ? explicitActiveUntil : currentRow.active_until ?? null
+
+      // When re-enabling an already-expired account without specifying a new date,
+      // automatically roll Access Until forward to 31 Dec of the current Mauritius year.
+      let autoExtended = false
+      if (hasIsActive && nextIsActive && explicitActiveUntil === undefined && isAccessExpired(nextActiveUntil)) {
+        nextActiveUntil = getDefaultActiveUntil()
+        autoExtended = true
+      }
+
+      const r = await pool.query(
+        `UPDATE users
+            SET is_active = $1,
+                active_until = $2::date,
+                updated_at = NOW()
+          WHERE id = $3
+          RETURNING id, email, name, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until`,
+        [nextIsActive, nextActiveUntil, normalizedUserId]
+      )
+
+      const updated = r.rows[0]
+      // Push override immediately so already-logged-in sessions reflect changes at 0 seconds
+      setCachedAccountStatus(normalizedUserId, {
+        isActive: updated.is_active !== false,
+        activeUntil: updated.active_until ?? null,
       })
+
+      let message = "Account updated"
+      if (hasIsActive && !nextIsActive) {
+        message = "Account disabled instantaneously"
+      } else if (hasIsActive && nextIsActive) {
+        message = autoExtended
+          ? `Account re-enabled (access extended until ${updated.active_until})`
+          : "Account enabled instantaneously"
+      } else if (hasActiveUntil) {
+        message = updated.active_until
+          ? `Access Until updated to ${updated.active_until}`
+          : "Access expiry cleared (No expiry)"
+      }
+
+      return NextResponse.json({ message, user: updated })
     }
 
     // Change grade (null clears it)

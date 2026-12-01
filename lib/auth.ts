@@ -6,6 +6,11 @@ import { pool } from "@/lib/db"
 import { verifyPassword } from "./auth-utils"
 import { ensureSchema } from "./schema"
 import { newUsersRequireApproval } from "./app-settings"
+import {
+  getCachedAccountStatus,
+  getDefaultActiveUntil,
+  isAccountEffectivelyActive,
+} from "./account-access"
 
 /** Error code returned to the login page when an account is disabled / awaiting approval. */
 export const ACCOUNT_DISABLED_ERROR = "AccountDisabled"
@@ -45,6 +50,7 @@ declare module "next-auth" {
       image?: string | null
       grade?: number | null
       disabled?: boolean
+      activeUntil?: string | null
     }
   }
 }
@@ -57,12 +63,13 @@ const ACCOUNT_STATUS_REFRESH_MS = 60 * 1000
 function PostgresAdapter(client: any): Adapter {
   return {
     createUser: async (user: any) => {
-      // New OAuth (Google) users follow the same "require admin approval" rule as e-mail sign-ups
+      // New OAuth (Google) users follow the same "require admin approval" + default 31 Dec expiry rule
       await ensureSchema()
       const requireApproval = await newUsersRequireApproval()
+      const defaultUntil = getDefaultActiveUntil()
       const result = await client.query(
-        'INSERT INTO users (name, email, image, is_active, created_at, updated_at) VALUES ($1, $2, $3, $4, NOW(), NOW()) RETURNING *',
-        [user.name, user.email, user.image, !requireApproval]
+        'INSERT INTO users (name, email, image, is_active, active_until, created_at, updated_at) VALUES ($1, $2, $3, $4, $5::date, NOW(), NOW()) RETURNING *',
+        [user.name, user.email, user.image, !requireApproval, defaultUntil]
       )
       return result.rows[0]
     },
@@ -188,7 +195,9 @@ export const authOptions: NextAuthOptions = {
           // Query user from PostgreSQL (normalize email for case-insensitive match)
           const normalizedEmail = credentials.email.toString().toLowerCase().trim()
           const result = await pool.query(
-            'SELECT id, email, name, image, password_hash, is_active FROM users WHERE LOWER(email) = $1',
+            `SELECT id, email, name, image, password_hash, is_active,
+                    TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until
+             FROM users WHERE LOWER(email) = $1`,
             [normalizedEmail]
           )
 
@@ -212,9 +221,9 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
-        // Correct password but the admin has disabled the account (or it awaits approval).
+        // Correct password but the admin has disabled the account, it awaits approval, or access expired.
         // Thrown outside the try so NextAuth forwards the code to the login page.
-        if (user.is_active === false) {
+        if (!isAccountEffectivelyActive(user.is_active, user.active_until)) {
           throw new Error(ACCOUNT_DISABLED_ERROR)
         }
 
@@ -250,12 +259,16 @@ export const authOptions: NextAuthOptions = {
   // Callbacks for session enrichment
   callbacks: {
     async signIn({ user, account }: any) {
-      // Block Google sign-in for accounts the admin has disabled
+      // Block Google sign-in for accounts that are disabled or whose access date has expired
       if (account?.provider && account.provider !== "credentials" && user?.email) {
         try {
           await ensureSchema()
-          const r = await pool.query("SELECT is_active FROM users WHERE LOWER(email) = LOWER($1)", [user.email])
-          if (r.rows[0] && r.rows[0].is_active === false) {
+          const r = await pool.query(
+            `SELECT is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until
+             FROM users WHERE LOWER(email) = LOWER($1)`,
+            [user.email]
+          )
+          if (r.rows[0] && !isAccountEffectivelyActive(r.rows[0].is_active, r.rows[0].active_until)) {
             return `/auth/login?error=${ACCOUNT_DISABLED_ERROR}`
           }
         } catch (e) {
@@ -272,19 +285,33 @@ export const authOptions: NextAuthOptions = {
         token.statusCheckedAt = 0
       }
 
-      // Periodically refresh account status (enabled/disabled) and grade from the DB,
-      // or immediately when the client calls updateSession() (e.g. after editing profile/grade).
-      if (
+      const numericId = Number(token?.id)
+      const cachedOverride = Number.isInteger(numericId) ? getCachedAccountStatus(numericId) : null
+
+      // Instantaneous 0-second override when admin disables/enables or changes access date
+      if (cachedOverride && cachedOverride.updatedAt >= Number(token.statusCheckedAt || 0)) {
+        token.isActive = cachedOverride.isActive
+        token.activeUntil = cachedOverride.activeUntil
+        token.statusCheckedAt = cachedOverride.updatedAt
+      } else if (
         token?.id &&
         (trigger === "update" || Date.now() - Number(token.statusCheckedAt || 0) > ACCOUNT_STATUS_REFRESH_MS)
       ) {
+        // Periodically refresh account status (enabled/disabled + active_until) and grade from DB,
+        // or immediately when the client calls updateSession() (e.g. after editing profile/grade).
         try {
           await ensureSchema()
-          const r = await pool.query("SELECT is_active, grade, name FROM users WHERE id = $1", [token.id])
+          const r = await pool.query(
+            `SELECT is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, grade, name
+             FROM users WHERE id = $1`,
+            [token.id]
+          )
           if (r.rows.length === 0) {
-            token.disabled = true
+            token.isActive = false
+            token.activeUntil = null
           } else {
-            token.disabled = r.rows[0].is_active === false
+            token.isActive = r.rows[0].is_active !== false
+            token.activeUntil = r.rows[0].active_until ?? null
             token.grade = r.rows[0].grade ?? null
             if (r.rows[0].name) token.name = r.rows[0].name
           }
@@ -292,6 +319,11 @@ export const authOptions: NextAuthOptions = {
         } catch (e) {
           console.warn("[auth] Could not refresh account status:", e)
         }
+      }
+
+      // Always evaluate effective status against current Mauritius date (zero-query midnight expiry)
+      if (token?.id) {
+        token.disabled = !isAccountEffectivelyActive(token.isActive !== false, token.activeUntil ?? null)
       }
       return token
     },
@@ -302,6 +334,7 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id
         session.user.grade = token.grade ?? null
         session.user.disabled = Boolean(token.disabled)
+        session.user.activeUntil = token.activeUntil ?? null
         if (token.name) session.user.name = token.name
       }
       return session

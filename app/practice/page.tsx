@@ -115,7 +115,13 @@ export default function PracticePage() {
   }
 
   if (status === "unauthenticated" || session?.user?.disabled) {
-    return <PracticeLoginGate redirectTo="/practice" title="Practice Mode" />
+    return (
+      <PracticeLoginGate
+        redirectTo="/practice"
+        title="Practice Mode"
+        disabled={Boolean(session?.user?.disabled)}
+      />
+    )
   }
 
   return (

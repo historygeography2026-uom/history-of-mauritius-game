@@ -16,7 +16,7 @@ import { DodoIcon } from "@/components/ui/dodo-icon"
 export const dynamic = 'force-dynamic'
 
 const DISABLED_MESSAGE =
-  "Your account is not active. It may be awaiting approval or has been disabled by the administrator. Please contact the administrator."
+  "Your account is currently not active. It may be awaiting approval, disabled, or its access period has ended. Please contact the administrator."
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")

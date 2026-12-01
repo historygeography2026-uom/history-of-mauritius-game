@@ -174,7 +174,13 @@ function ProfileContent() {
   }
 
   if (status === "unauthenticated" || session?.user?.disabled) {
-    return <PracticeLoginGate redirectTo="/profile" title="your Student Profile" />
+    return (
+      <PracticeLoginGate
+        redirectTo="/profile"
+        title="your Student Profile"
+        disabled={Boolean(session?.user?.disabled)}
+      />
+    )
   }
 
   if (!data) {

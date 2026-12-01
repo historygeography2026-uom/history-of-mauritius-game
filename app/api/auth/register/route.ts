@@ -4,6 +4,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit"
 import { ensureSchema } from "@/lib/schema"
 import { otpMatches, OTP_MAX_ATTEMPTS } from "@/lib/otp"
 import { newUsersRequireApproval } from "@/lib/app-settings"
+import { getDefaultActiveUntil } from "@/lib/account-access"
 
 /**
  * Step 2 of registration: verify the e-mailed OTP and create the account.
@@ -59,13 +60,14 @@ export async function POST(request: Request) {
 
     const payload = typeof pending.payload === "string" ? JSON.parse(pending.payload) : pending.payload
     const isActive = !(await newUsersRequireApproval())
+    const activeUntil = getDefaultActiveUntil()
 
     const result = await pool.query(
-      `INSERT INTO users (email, name, password_hash, grade, is_active, email_verified, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), NOW())
+      `INSERT INTO users (email, name, password_hash, grade, is_active, active_until, email_verified, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6::date, NOW(), NOW(), NOW())
        ON CONFLICT (email) DO NOTHING
-       RETURNING id, email, name, grade, is_active`,
-      [email, payload.name, payload.password_hash, payload.grade ?? null, isActive]
+       RETURNING id, email, name, grade, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until`,
+      [email, payload.name, payload.password_hash, payload.grade ?? null, isActive, activeUntil]
     )
 
     await pool.query("DELETE FROM email_otps WHERE email = $1", [email])

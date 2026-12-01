@@ -20,9 +20,45 @@ interface AdminUser {
   providers: string[]
   grade: number | null
   is_active: boolean
+  active_until: string | null
   created_at: string
   updated_at: string
   last_seen: string | null
+}
+
+function getTodayMauritiusClient(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Indian/Mauritius",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date())
+  } catch {
+    return new Date().toISOString().slice(0, 10)
+  }
+}
+
+function addMonthsIso(isoDate: string, months: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number)
+  const totalMonths = m - 1 + months
+  const targetYear = y + Math.floor(totalMonths / 12)
+  const targetMonth = ((totalMonths % 12) + 12) % 12
+  const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate()
+  const clampedDay = Math.min(d, maxDay)
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`
+}
+
+function getAccessPresets(todayMu: string) {
+  const currentYear = Number(todayMu.slice(0, 4))
+  return {
+    endOfYear: `${currentYear}-12-31`,
+    nextYear: `${currentYear + 1}-12-31`,
+    plus1m: addMonthsIso(todayMu, 1),
+    plus3m: addMonthsIso(todayMu, 3),
+    plus6m: addMonthsIso(todayMu, 6),
+    currentYear,
+  }
 }
 
 const PROVIDER_LABELS: Record<string, { label: string; color: string }> = {
@@ -62,22 +98,25 @@ export default function ResetPasswordPage() {
   const [deletingUserId, setDeletingUserId] = useState<number | null>(null)
 
   // Add user form state
+  const todayMu = getTodayMauritiusClient()
+  const presets = getAccessPresets(todayMu)
   const [showAddForm, setShowAddForm] = useState(false)
   const [newName, setNewName] = useState("")
   const [newEmail, setNewEmail] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [isCreating, setIsCreating] = useState(false)
   const [newGrade, setNewGrade] = useState("")
+  const [newActiveUntil, setNewActiveUntil] = useState<string>(presets.endOfYear)
   const [searchQuery, setSearchQuery] = useState("")
   const [gradeFilter, setGradeFilter] = useState<"all" | "4" | "5" | "6" | "none">("all")
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled">("all")
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled" | "expired">("all")
   const [requireApproval, setRequireApproval] = useState<boolean | null>(null)
   const [savingUserId, setSavingUserId] = useState<number | null>(null)
 
   const ITEMS_PER_PAGE = 20
   const [currentPage, setCurrentPage] = useState(1)
 
-  type SortColumn = "name" | "email" | "providers" | "grade" | "created_at" | "last_seen" | null
+  type SortColumn = "name" | "email" | "providers" | "grade" | "active_until" | "created_at" | "last_seen" | null
   const [sortColumn, setSortColumn] = useState<SortColumn>("created_at")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
 
@@ -114,7 +153,7 @@ export default function ResetPasswordPage() {
     }
   }
 
-  const patchUser = async (user: AdminUser, body: Record<string, unknown>, successMsg: string) => {
+  const patchUser = async (user: AdminUser, body: Record<string, unknown>, fallbackMsg: string) => {
     setSavingUserId(user.id)
     setError(null)
     setMessage(null)
@@ -128,7 +167,7 @@ export default function ResetPasswordPage() {
       const data = await res.json().catch(() => null)
       if (!res.ok) throw new Error(data?.error || "Update failed")
       setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...(data?.user || {}) } : u)))
-      setMessage(successMsg)
+      setMessage(data?.message ? `${data.message} (${user.email})` : fallbackMsg)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Update failed")
     } finally {
@@ -136,10 +175,56 @@ export default function ResetPasswordPage() {
     }
   }
 
+  const isUserExpired = (user: AdminUser) => Boolean(user.active_until && user.active_until < todayMu)
+  const isUserEffectivelyActive = (user: AdminUser) => user.is_active && !isUserExpired(user)
+
   const handleToggleActive = (user: AdminUser) => {
-    const next = !user.is_active
-    if (!next && !confirm(`Disable "${user.email}"? They will be logged out and unable to sign in until re-enabled.`)) return
-    patchUser(user, { is_active: next }, next ? `Account enabled for ${user.email}` : `Account disabled for ${user.email}`)
+    const currentlyActive = isUserEffectivelyActive(user)
+    const next = !currentlyActive
+    if (!next && !confirm(`Disable "${user.email}" immediately? They will lose access right away until re-enabled.`)) return
+    patchUser(
+      user,
+      { is_active: next },
+      next ? `Account enabled for ${user.email}` : `Account disabled for ${user.email}`
+    )
+  }
+
+  const handleActiveUntilChange = (user: AdminUser, isoDateOrEmpty: string) => {
+    const value = isoDateOrEmpty.trim() === "" ? null : isoDateOrEmpty.trim()
+    patchUser(
+      user,
+      { active_until: value },
+      value ? `Access Until set to ${value} for ${user.email}` : `Access expiry cleared for ${user.email}`
+    )
+  }
+
+  const getPresetValue = (iso: string | null) => {
+    if (!iso) return "none"
+    if (iso === presets.endOfYear) return "endOfYear"
+    if (iso === presets.nextYear) return "nextYear"
+    if (iso === presets.plus1m) return "plus1m"
+    if (iso === presets.plus3m) return "plus3m"
+    if (iso === presets.plus6m) return "plus6m"
+    return "custom"
+  }
+
+  const resolvePresetDate = (presetKey: string, currentIso: string | null): string => {
+    switch (presetKey) {
+      case "endOfYear":
+        return presets.endOfYear
+      case "nextYear":
+        return presets.nextYear
+      case "plus1m":
+        return presets.plus1m
+      case "plus3m":
+        return presets.plus3m
+      case "plus6m":
+        return presets.plus6m
+      case "none":
+        return ""
+      default:
+        return currentIso || presets.endOfYear
+    }
   }
 
   const handleGradeChange = (user: AdminUser, value: string) => {
@@ -161,22 +246,75 @@ export default function ResetPasswordPage() {
     </select>
   )
 
-  const StatusToggle = ({ user }: { user: AdminUser }) => (
-    <button
-      type="button"
-      onClick={() => handleToggleActive(user)}
-      disabled={savingUserId === user.id}
-      title={user.is_active ? "Click to disable this account" : "Click to enable this account"}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
-        user.is_active
-          ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-          : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-      }`}
-    >
-      <span className={`h-2 w-2 rounded-full ${user.is_active ? "bg-emerald-500" : "bg-red-500"}`} />
-      {user.is_active ? "Active" : "Disabled"}
-    </button>
-  )
+  const AccessUntilControl = ({ user }: { user: AdminUser }) => {
+    const expired = isUserExpired(user)
+    const presetVal = getPresetValue(user.active_until)
+    return (
+      <div className="flex flex-col gap-1 min-w-[148px]">
+        <select
+          value={presetVal}
+          disabled={savingUserId === user.id}
+          onChange={(e) => {
+            const key = e.target.value
+            if (key === "custom") return
+            handleActiveUntilChange(user, resolvePresetDate(key, user.active_until))
+          }}
+          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium"
+          aria-label={`Access duration preset for ${user.email}`}
+        >
+          <option value="endOfYear">31 Dec {presets.currentYear} (Default)</option>
+          <option value="nextYear">31 Dec {presets.currentYear + 1}</option>
+          <option value="plus1m">+1 Month</option>
+          <option value="plus3m">+3 Months</option>
+          <option value="plus6m">+6 Months</option>
+          <option value="none">No expiry</option>
+          {presetVal === "custom" && <option value="custom">Custom date</option>}
+        </select>
+        <input
+          type="date"
+          value={user.active_until ?? ""}
+          disabled={savingUserId === user.id}
+          onChange={(e) => handleActiveUntilChange(user, e.target.value)}
+          className={`rounded-md border px-2 py-1 text-xs ${
+            expired
+              ? "border-amber-300 bg-amber-50 text-amber-800 font-semibold"
+              : "border-slate-200 bg-white text-slate-700"
+          }`}
+          aria-label={`Access Until date for ${user.email}`}
+        />
+      </div>
+    )
+  }
+
+  const StatusToggle = ({ user }: { user: AdminUser }) => {
+    const expired = user.is_active && isUserExpired(user)
+    const effectiveActive = isUserEffectivelyActive(user)
+    const style = effectiveActive
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+      : expired
+        ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+        : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+    const dot = effectiveActive ? "bg-emerald-500" : expired ? "bg-amber-500" : "bg-red-500"
+    const label = effectiveActive ? "Active" : expired ? "Expired" : "Disabled"
+    const title = effectiveActive
+      ? "Click to disable this account instantaneously"
+      : expired
+        ? `Access ended on ${user.active_until}. Click to re-enable (extends until 31 Dec ${presets.currentYear})`
+        : "Click to re-enable this account instantaneously"
+
+    return (
+      <button
+        type="button"
+        onClick={() => handleToggleActive(user)}
+        disabled={savingUserId === user.id}
+        title={title}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50 whitespace-nowrap ${style}`}
+      >
+        <span className={`h-2 w-2 rounded-full ${dot}`} />
+        {label}
+      </button>
+    )
+  }
 
   const handleSort = (col: SortColumn) => {
     if (sortColumn === col) {
@@ -355,6 +493,7 @@ export default function ResetPasswordPage() {
           email: newEmail.trim(),
           password: newPassword,
           grade: newGrade ? Number(newGrade) : null,
+          active_until: newActiveUntil.trim() || null,
         }),
       })
 
@@ -373,6 +512,7 @@ export default function ResetPasswordPage() {
       setNewEmail("")
       setNewPassword("")
       setNewGrade("")
+      setNewActiveUntil(presets.endOfYear)
       setShowAddForm(false)
       await fetchUsers()
     } catch (createError: unknown) {
@@ -388,8 +528,9 @@ export default function ResetPasswordPage() {
     if (q && !u.email.toLowerCase().includes(q) && !(u.name ?? "").toLowerCase().includes(q)) return false
     if (gradeFilter === "none" && u.grade != null) return false
     if (gradeFilter !== "all" && gradeFilter !== "none" && String(u.grade) !== gradeFilter) return false
-    if (statusFilter === "active" && !u.is_active) return false
+    if (statusFilter === "active" && !isUserEffectivelyActive(u)) return false
     if (statusFilter === "disabled" && u.is_active) return false
+    if (statusFilter === "expired" && !(u.is_active && isUserExpired(u))) return false
     return true
   })
 
@@ -404,6 +545,9 @@ export default function ResetPasswordPage() {
       } else if (sortColumn === "grade") {
         valA = a.grade ?? 0
         valB = b.grade ?? 0
+      } else if (sortColumn === "active_until") {
+        valA = a.active_until || "9999-12-31"
+        valB = b.active_until || "9999-12-31"
       } else if (sortColumn === "name") {
         valA = (a.name || "").toLowerCase()
         valB = (b.name || "").toLowerCase()
@@ -425,12 +569,13 @@ export default function ResetPasswordPage() {
   const paginatedUsers = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
 
   const handleExportCSV = () => {
-    const headers = ["Name", "Email", "Grade", "Status", "Created At", "Last Seen"]
+    const headers = ["Name", "Email", "Grade", "Status", "Access Until", "Created At", "Last Seen"]
     const rows = filtered.map(u => [
       `"${(u.name || "").replace(/"/g, '""')}"`,
       `"${(u.email || "").replace(/"/g, '""')}"`,
       u.grade ? `Grade ${u.grade}` : "",
-      u.is_active ? "Active" : "Disabled",
+      isUserEffectivelyActive(u) ? "Active" : u.is_active && isUserExpired(u) ? "Expired" : "Disabled",
+      u.active_until || "No expiry",
       `"${formatDateTime(u.created_at)}"`,
       `"${formatLastSeen(u.last_seen)}"`
     ])
@@ -555,6 +700,7 @@ export default function ResetPasswordPage() {
                     <option value="all">All statuses</option>
                     <option value="active">Active</option>
                     <option value="disabled">Disabled</option>
+                    <option value="expired">Expired</option>
                   </select>
                 </div>
                 <div className="relative w-full sm:w-72">
@@ -578,7 +724,7 @@ export default function ResetPasswordPage() {
                   <h3 className="font-semibold text-green-800 flex items-center gap-2">
                     <Plus className="h-4 w-4" /> New Player Account
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                     <div className="flex flex-col gap-1">
                       <Label htmlFor="new-grade" className="text-xs text-slate-700">
                         Grade
@@ -632,6 +778,35 @@ export default function ResetPasswordPage() {
                         onChange={(e) => setNewPassword(e.target.value)}
                         required
                         minLength={8}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Label htmlFor="new-active-until" className="text-xs text-slate-700">
+                        Access Until
+                      </Label>
+                      <select
+                        value={getPresetValue(newActiveUntil || null)}
+                        onChange={(e) => {
+                          const key = e.target.value
+                          if (key === "custom") return
+                          setNewActiveUntil(resolvePresetDate(key, newActiveUntil || null))
+                        }}
+                        className="h-9 rounded-md border border-input bg-white px-2 text-xs font-medium"
+                      >
+                        <option value="endOfYear">31 Dec {presets.currentYear} (Default)</option>
+                        <option value="nextYear">31 Dec {presets.currentYear + 1}</option>
+                        <option value="plus1m">+1 Month</option>
+                        <option value="plus3m">+3 Months</option>
+                        <option value="plus6m">+6 Months</option>
+                        <option value="none">No expiry</option>
+                        {getPresetValue(newActiveUntil || null) === "custom" && <option value="custom">Custom date</option>}
+                      </select>
+                      <input
+                        id="new-active-until"
+                        type="date"
+                        value={newActiveUntil}
+                        onChange={(e) => setNewActiveUntil(e.target.value)}
+                        className="h-8 rounded-md border border-input bg-white px-2 text-xs"
                       />
                     </div>
                   </div>
@@ -692,6 +867,10 @@ export default function ResetPasswordPage() {
                               <div className="flex flex-col gap-1 text-xs text-slate-500">
                                 <div><ProviderBadges providers={user.providers} hasPassword={user.has_password} /></div>
                                 <div className="flex items-center gap-2 pt-1"><GradeSelect user={user} /><StatusToggle user={user} /></div>
+                                <div className="pt-1">
+                                  <span className="block text-[11px] font-semibold text-slate-500 mb-0.5">Access Until:</span>
+                                  <AccessUntilControl user={user} />
+                                </div>
                                 <div>Last seen: <span className="text-slate-700 font-medium">{formatLastSeen(user.last_seen)}</span></div>
                                 <div>Joined: <span className="text-slate-700">{formatDateTime(user.created_at)}</span></div>
                               </div>
@@ -741,6 +920,9 @@ export default function ResetPasswordPage() {
                                 Grade {renderSortIcon("grade")}
                               </TableHead>
                               <TableHead>Status</TableHead>
+                              <TableHead className="cursor-pointer hover:bg-slate-100 select-none" onClick={() => handleSort("active_until")}>
+                                Access Until {renderSortIcon("active_until")}
+                              </TableHead>
                               <TableHead className="cursor-pointer hover:bg-slate-100 select-none" onClick={() => handleSort("created_at")}>
                                 Created At {renderSortIcon("created_at")}
                               </TableHead>
@@ -765,6 +947,7 @@ export default function ResetPasswordPage() {
                                   </TableCell>
                                   <TableCell><GradeSelect user={user} /></TableCell>
                                   <TableCell><StatusToggle user={user} /></TableCell>
+                                  <TableCell><AccessUntilControl user={user} /></TableCell>
                                   <TableCell className="text-slate-600 whitespace-nowrap">{formatDateTime(user.created_at)}</TableCell>
                                   <TableCell className="text-slate-600 whitespace-nowrap">{formatLastSeen(user.last_seen)}</TableCell>
                                   <TableCell>

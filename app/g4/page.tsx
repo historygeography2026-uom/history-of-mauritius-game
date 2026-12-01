@@ -119,7 +119,13 @@ export default function G4PracticePage() {
   }
 
   if (status === "unauthenticated" || session?.user?.disabled) {
-    return <PracticeLoginGate redirectTo="/g4" title="Grade 4 Practice Mode" />
+    return (
+      <PracticeLoginGate
+        redirectTo="/g4"
+        title="Grade 4 Practice Mode"
+        disabled={Boolean(session?.user?.disabled)}
+      />
+    )
   }
 
   return (

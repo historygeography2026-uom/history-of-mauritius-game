@@ -11,7 +11,9 @@ import { pool } from "@/lib/db"
 const STATEMENTS = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS grade SMALLINT`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS active_until DATE`,
   `CREATE INDEX IF NOT EXISTS idx_users_grade ON users(grade)`,
+  `CREATE INDEX IF NOT EXISTS idx_users_active_until ON users(active_until)`,
   `CREATE TABLE IF NOT EXISTS email_otps (
      email         VARCHAR(255) PRIMARY KEY,
      code_hash     TEXT NOT NULL,
@@ -40,6 +42,8 @@ const STATEMENTS = [
      ON practice_sessions(student_id, started_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_leaderboard_user_id
      ON leaderboard(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_leaderboard_created_at
+     ON leaderboard(created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_accounts_user_id
      ON accounts(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_ga_wrong_time
@@ -53,6 +57,27 @@ export function ensureSchema(): Promise<void> {
     schemaPromise = (async () => {
       for (const sql of STATEMENTS) {
         await pool.query(sql)
+      }
+      // One-time backfill: set existing users' active_until to 31 Dec of current Mauritius year.
+      // Gated via app_settings so future restarts never overwrite an admin's explicit "No expiry" (NULL).
+      const flag = await pool.query(
+        "SELECT value FROM app_settings WHERE key = 'active_until_backfilled_v1'"
+      )
+      if (flag.rows.length === 0) {
+        await pool.query(
+          `UPDATE users
+             SET active_until = make_date(
+               EXTRACT(YEAR FROM (NOW() AT TIME ZONE 'Indian/Mauritius'))::int,
+               12,
+               31
+             )
+           WHERE active_until IS NULL`
+        )
+        await pool.query(
+          `INSERT INTO app_settings (key, value, updated_at)
+           VALUES ('active_until_backfilled_v1', '1', NOW())
+           ON CONFLICT (key) DO NOTHING`
+        )
       }
     })().catch((err) => {
       // Allow a retry on the next call instead of caching the failure
