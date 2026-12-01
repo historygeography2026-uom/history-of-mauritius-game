@@ -4,6 +4,9 @@ import Link from "next/link"
 import { signOut } from "next-auth/react"
 import { ArrowLeft, LogIn, LogOut, Sparkles, Lock } from "lucide-react"
 
+const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
+const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
+
 export default function PracticeLoginGate({
   redirectTo = "/practice",
   title = "Practice Mode",
@@ -24,9 +27,19 @@ export default function PracticeLoginGate({
             Account Inactive
           </h1>
           <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed">
-            Your account is currently disabled or its access period has ended. Please contact the administrator to re-enable access to{" "}
-            <span className="font-bold text-slate-800">{title}</span>.
+            Your account is currently disabled or its access period has ended, so you cannot access{" "}
+            <span className="font-bold text-slate-800">{title}</span> right now.
           </p>
+          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900 leading-relaxed">
+            For any issues, please contact the administrator at{" "}
+            <a href={`mailto:${ADMIN_CONTACT_EMAIL}`} className="font-bold underline break-all">
+              {ADMIN_CONTACT_EMAIL}
+            </a>{" "}
+            or contact us via our{" "}
+            <a href={ADMIN_FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="font-bold underline">
+              Facebook page
+            </a>.
+          </div>
 
           <div className="mt-6 flex flex-col gap-3">
             <button

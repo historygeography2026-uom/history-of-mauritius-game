@@ -15,8 +15,11 @@ import { DodoIcon } from "@/components/ui/dodo-icon"
 
 export const dynamic = 'force-dynamic'
 
+const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
+const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
+
 const DISABLED_MESSAGE =
-  "Your account is currently not active. It may be awaiting approval, disabled, or its access period has ended. Please contact the administrator."
+  "Your account is currently not active. It may be awaiting approval, disabled, or its access period has ended."
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -24,6 +27,7 @@ export default function LoginPage() {
   const searchParams = useSearchParams()
   const urlError = searchParams.get("error")
   const registered = searchParams.get("registered")
+  const [isAccountDisabled, setIsAccountDisabled] = useState(urlError === "AccountDisabled")
   const [error, setError] = useState<string | null>(
     urlError === "AccountDisabled" ? DISABLED_MESSAGE : urlError ? "Sign in failed. Please try again." : null
   )
@@ -39,6 +43,7 @@ export default function LoginPage() {
     e.preventDefault()
     setIsLoading(true)
     setError(null)
+    setIsAccountDisabled(false)
 
     try {
       const result = await signIn("credentials", {
@@ -48,7 +53,9 @@ export default function LoginPage() {
       })
 
       if (result?.error) {
-        setError(result.error === "AccountDisabled" ? DISABLED_MESSAGE : "Wrong email or password")
+        const disabled = result.error === "AccountDisabled"
+        setIsAccountDisabled(disabled)
+        setError(disabled ? DISABLED_MESSAGE : "Wrong email or password")
         return
       }
 
@@ -163,16 +170,42 @@ export default function LoginPage() {
                   />
                 </div>
                 {registered === "pending" && !error && (
-                  <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-2 border border-amber-200">
-                    ✅ Your email is verified. Your account will be activated once the administrator approves it.
-                  </p>
+                  <div className="text-sm text-amber-900 bg-amber-50 rounded-lg p-3 border border-amber-200 space-y-1">
+                    <p>✅ Your email is verified. Your account will be activated once the administrator approves it.</p>
+                    <p className="text-xs text-amber-800">
+                      For any issues, contact us at{" "}
+                      <a href={`mailto:${ADMIN_CONTACT_EMAIL}`} className="font-semibold underline">
+                        {ADMIN_CONTACT_EMAIL}
+                      </a>{" "}
+                      or via our{" "}
+                      <a href={ADMIN_FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                        Facebook page
+                      </a>.
+                    </p>
+                  </div>
                 )}
                 {registered === "1" && !error && (
                   <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg p-2 border border-emerald-200">
                     ✅ Account created. Please log in.
                   </p>
                 )}
-                {error && <p className="text-sm text-red-500 bg-red-50 rounded-lg p-2 border border-red-200">⚠️ {error}</p>}
+                {error && (
+                  <div className="text-sm text-red-700 bg-red-50 rounded-lg p-3 border border-red-200 space-y-1.5">
+                    <p>⚠️ {error}</p>
+                    {isAccountDisabled && (
+                      <p className="text-xs text-red-800 leading-relaxed">
+                        For any issues, please contact the administrator at{" "}
+                        <a href={`mailto:${ADMIN_CONTACT_EMAIL}`} className="font-semibold underline">
+                          {ADMIN_CONTACT_EMAIL}
+                        </a>{" "}
+                        or contact us via our{" "}
+                        <a href={ADMIN_FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                          Facebook page
+                        </a>.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <Button type="submit" className="kid-btn w-full bg-gradient-to-r from-primary to-blue-600 text-white py-3 text-lg" disabled={isLoading}>
                   {isLoading ? "Logging in... ⏳" : "🚀 Login"}
                 </Button>
