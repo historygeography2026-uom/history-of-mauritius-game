@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { CheckSquare, FileText, KeyRound, Printer, RefreshCw, Shuffle, Square } from "lucide-react"
+import { CheckSquare, Download, FileText, KeyRound, Printer, RefreshCw, Shuffle, Square } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { generateTestPaperPdf, type TestPaperData } from "@/lib/test-paper-pdf"
 
 interface PracticeUnitRow {
   id: number
@@ -88,6 +89,7 @@ export default function TestPaperGenerator() {
   const [paperSubtitle, setPaperSubtitle] = useState("Mauritius Learning Hub")
   const [timeAllowed, setTimeAllowed] = useState("45 minutes")
   const [generating, setGenerating] = useState(false)
+  const [downloadingMode, setDownloadingMode] = useState<"paper" | "answers" | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [paper, setPaper] = useState<GeneratedPaper | null>(null)
   const [previewTab, setPreviewTab] = useState<"paper" | "answers">("paper")
@@ -163,6 +165,19 @@ export default function TestPaperGenerator() {
       setError(e instanceof Error ? e.message : "Failed to generate test paper")
     } finally {
       setGenerating(false)
+    }
+  }
+
+  const handleDownloadPdf = async (mode: "paper" | "answers") => {
+    if (!paper || downloadingMode) return
+    setDownloadingMode(mode)
+    setError(null)
+    try {
+      await generateTestPaperPdf(paper as TestPaperData, mode, timeAllowed)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to generate PDF download")
+    } finally {
+      setDownloadingMode(null)
     }
   }
 
@@ -281,6 +296,8 @@ export default function TestPaperGenerator() {
     body { font-family: Arial, Helvetica, sans-serif; color: #111827; margin: 24px; line-height: 1.45; font-size: 13px; }
     .print-bar { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 16px; }
     .print-bar button { padding: 8px 16px; font-weight: 700; border-radius: 6px; border: 1px solid #cbd5e1; cursor: pointer; background: #0f172a; color: #fff; }
+    .print-bar button.btn-download { background: #4f46e5; border-color: #4338ca; }
+    .print-bar button:disabled { opacity: 0.6; cursor: wait; }
     .header { border: 2px solid #1e293b; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px; }
     .header .sub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #475569; font-weight: 700; }
     .header h1 { margin: 4px 0 6px; font-size: 20px; }
@@ -316,7 +333,8 @@ export default function TestPaperGenerator() {
 </head>
 <body>
   <div class="print-bar">
-    <button onclick="window.print()">Print / Save as PDF</button>
+    <button id="btn-download-pdf" class="btn-download" type="button">Download PDF</button>
+    <button type="button" onclick="window.print()">Print / Save as PDF</button>
   </div>
   ${bodyHtml}
 </body>
@@ -324,12 +342,26 @@ export default function TestPaperGenerator() {
 
     const win = window.open("", "_blank")
     if (!win) {
-      alert("Pop-up blocked. Please allow pop-ups for this site to print the test paper.")
+      alert("Pop-up blocked. Please allow pop-ups for this site to print, or use the Download PDF button instead.")
       return
     }
     win.document.open()
     win.document.write(html)
     win.document.close()
+
+    const dlBtn = win.document.getElementById("btn-download-pdf") as HTMLButtonElement | null
+    if (dlBtn) {
+      dlBtn.addEventListener("click", async () => {
+        dlBtn.disabled = true
+        dlBtn.textContent = "Preparing PDF..."
+        try {
+          await generateTestPaperPdf(paper as TestPaperData, mode, timeAllowed, win.document)
+        } finally {
+          dlBtn.disabled = false
+          dlBtn.textContent = "Download PDF"
+        }
+      })
+    }
   }
 
   return (
@@ -519,11 +551,30 @@ export default function TestPaperGenerator() {
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
+                onClick={() => handleDownloadPdf("paper")}
+                disabled={downloadingMode !== null}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2 text-xs sm:text-sm"
+              >
+                <Download className="h-4 w-4" />
+                {downloadingMode === "paper" ? "Preparing PDF..." : "Download Student Paper (PDF)"}
+              </Button>
+              <Button
+                type="button"
                 onClick={() => openPrintWindow("paper")}
                 className="bg-slate-900 hover:bg-slate-800 text-white gap-2 text-xs sm:text-sm"
               >
                 <Printer className="h-4 w-4" />
                 Print / PDF Student Paper
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleDownloadPdf("answers")}
+                disabled={downloadingMode !== null}
+                className="border-emerald-400 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 gap-2 text-xs sm:text-sm"
+              >
+                <Download className="h-4 w-4" />
+                {downloadingMode === "answers" ? "Preparing PDF..." : "Download Answer Key (PDF)"}
               </Button>
               <Button
                 type="button"
