@@ -36,29 +36,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "unit_id is required" }, { status: 400 })
     }
 
-    // Verify unit exists and is active
-    const unitResult = await pool.query(
-      "SELECT id, unit_no, unit_name FROM practice_units WHERE id = $1 AND is_active = true",
-      [unit_id]
-    )
+    // Verify unit and load unit questions + student's latest result in parallel (saves 1 sequential round-trip)
+    const [unitResult, questionsResult] = await Promise.all([
+      pool.query(
+        "SELECT id, unit_no, unit_name FROM practice_units WHERE id = $1 AND is_active = true",
+        [unit_id]
+      ),
+      pool.query(
+        `SELECT pq.id, pq.question_type, pq.question_text, pq.instruction, pq.image_url, pq.answer_data,
+                last.is_correct AS last_correct
+         FROM practice_questions pq
+         LEFT JOIN LATERAL (
+           SELECT pa.is_correct FROM practice_attempts pa
+           WHERE pa.student_id = $2 AND pa.question_id = pq.id
+           ORDER BY pa.attempted_at DESC
+           LIMIT 1
+         ) last ON true
+         WHERE pq.unit_id = $1 AND pq.is_active = true`,
+        [unit_id, studentId]
+      ),
+    ])
+
     if (unitResult.rows.length === 0) {
       return NextResponse.json({ error: "Unit not found or inactive" }, { status: 404 })
     }
-
-    // Load all active questions for this unit + this student's latest result per question
-    const questionsResult = await pool.query(
-      `SELECT pq.id, pq.question_type, pq.question_text, pq.instruction, pq.image_url, pq.answer_data,
-              last.is_correct AS last_correct
-       FROM practice_questions pq
-       LEFT JOIN LATERAL (
-         SELECT pa.is_correct FROM practice_attempts pa
-         WHERE pa.student_id = $2 AND pa.question_id = pq.id
-         ORDER BY pa.attempted_at DESC
-         LIMIT 1
-       ) last ON true
-       WHERE pq.unit_id = $1 AND pq.is_active = true`,
-      [unit_id, studentId]
-    )
 
     if (questionsResult.rows.length === 0) {
       return NextResponse.json(

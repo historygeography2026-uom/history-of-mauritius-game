@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { pool } from "@/lib/db"
 import { verifyAdminToken } from "@/lib/admin-auth"
 import { splitFillAnswers } from "@/lib/fill-answers"
+import { invalidatePracticeUnitsCache } from "@/lib/practice-units-cache"
 
 function isAllowedImportedImageUrl(url: string): boolean {
   const trimmed = url.trim()
@@ -314,6 +315,10 @@ export async function POST(req: NextRequest) {
         addUnitError(q.unit, errMsg)
         errorCount++
       }
+    }
+
+    if (successCount > 0) {
+      invalidatePracticeUnitsCache()
     }
 
     return NextResponse.json({

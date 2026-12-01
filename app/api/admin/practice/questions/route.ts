@@ -2,6 +2,7 @@ import { pool } from "@/lib/db"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
 import { splitFillAnswers } from "@/lib/fill-answers"
+import { invalidatePracticeUnitsCache } from "@/lib/practice-units-cache"
 
 const VALID_TYPES = ["mcq", "matching", "fill", "reorder", "truefalse"]
 
@@ -128,6 +129,7 @@ export async function POST(request: NextRequest) {
       [newId]
     )
 
+    invalidatePracticeUnitsCache()
     return NextResponse.json(enrichedResult.rows[0], { status: 201 })
   } catch (error: any) {
     console.error("[admin/practice/questions] Error creating:", error)
@@ -231,6 +233,7 @@ export async function PUT(request: NextRequest) {
       [id]
     )
 
+    invalidatePracticeUnitsCache()
     return NextResponse.json(enrichedResult.rows[0] || { id, ...body })
   } catch (error: any) {
     console.error("[admin/practice/questions] Error updating:", error)
@@ -260,6 +263,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Question not found" }, { status: 404 })
     }
 
+    invalidatePracticeUnitsCache()
     return NextResponse.json({ message: "Question deleted", question: result.rows[0] })
   } catch (error: any) {
     console.error("[admin/practice/questions] Error deleting:", error)

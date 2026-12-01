@@ -2,6 +2,11 @@ import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
 import { getActiveStudent } from "@/lib/session-user"
 
+const YEARS_CACHE_TTL_MS = 5 * 60 * 1000
+const globalForLb = globalThis as unknown as {
+  __hmLeaderboardYearsCache?: { years: number[]; expiresAt: number }
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const subject = searchParams.get("subject") // subject name or "all"
@@ -18,8 +23,12 @@ export async function GET(request: Request) {
   const page = pageParam ? Math.max(1, Number.parseInt(pageParam)) : 1
 
   try {
-    // Short-circuit: return available years for the dropdown
+    // Short-circuit: return available years for the dropdown (cached 5 min)
     if (availableYears === "true") {
+      const cached = globalForLb.__hmLeaderboardYearsCache
+      if (cached && cached.expiresAt > Date.now()) {
+        return NextResponse.json({ years: cached.years })
+      }
       const yearsResult = await pool.query(
         `SELECT DISTINCT EXTRACT(YEAR FROM created_at)::int AS year 
          FROM leaderboard ORDER BY year DESC`
@@ -28,6 +37,7 @@ export async function GET(request: Request) {
       // Always include the current year even if no data yet
       const currentYear = new Date().getFullYear()
       if (!years.includes(currentYear)) years.unshift(currentYear)
+      globalForLb.__hmLeaderboardYearsCache = { years, expiresAt: Date.now() + YEARS_CACHE_TTL_MS }
       return NextResponse.json({ years })
     }
 
@@ -53,16 +63,19 @@ export async function GET(request: Request) {
     if (yearParam) {
       const year = Number.parseInt(yearParam)
       if (!isNaN(year) && year >= 2020 && year <= 2100) {
-        params.push(year)
-        conditions.push(`EXTRACT(YEAR FROM lb.created_at) = $${params.length}`)
+        // Sargable UTC range allows PostgreSQL to use idx_leaderboard_created_at
+        params.push(`${year}-01-01T00:00:00Z`, `${year + 1}-01-01T00:00:00Z`)
+        conditions.push(
+          `lb.created_at >= $${params.length - 1}::timestamptz AND lb.created_at < $${params.length}::timestamptz`
+        )
       }
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : ""
+    const offset = (page - 1) * limit
 
     if (viewParam === "cumulated") {
-      // ── CUMULATED VIEW: one row per player per subject ──
-      // Sum of best scores across all levels for each player+subject
+      // ── CUMULATED VIEW: one row per player per subject (single-pass CTE with window count) ──
       const allowedSorts: Record<string, string> = {
         total_points: "cumulated.total_points",
         stars_earned: "cumulated.stars_earned",
@@ -89,22 +102,20 @@ export async function GET(request: Request) {
         )
       `
 
-      // Count query
-      const countResult = await pool.query(
-        `${cteQuery} SELECT COUNT(*)::int AS total FROM cumulated`,
-        params,
-      )
-      const totalCount: number = countResult.rows[0]?.total || 0
-
-      // Data query with pagination + sorting
-      const offset = (page - 1) * limit
       const dataResult = await pool.query(
         `${cteQuery}
-         SELECT * FROM cumulated
+         SELECT *, COUNT(*) OVER()::int AS _total_count
+         FROM cumulated
          ORDER BY ${orderColumn} ${sortOrder}
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, limit, offset],
       )
+
+      let totalCount: number = dataResult.rows[0]?._total_count ?? 0
+      if (dataResult.rows.length === 0 && page > 1) {
+        const countResult = await pool.query(`${cteQuery} SELECT COUNT(*)::int AS total FROM cumulated`, params)
+        totalCount = countResult.rows[0]?.total || 0
+      }
 
       const payload = dataResult.rows.map((r) => ({
         id: null,
@@ -123,9 +134,8 @@ export async function GET(request: Request) {
       }))
 
       return NextResponse.json({ data: payload, total: totalCount, page, limit, view: "cumulated" })
-
     } else {
-      // ── PER-LEVEL VIEW: one row per player per subject per level (original) ──
+      // ── PER-LEVEL VIEW: one row per player per subject per level (single-pass CTE with window count) ──
       const allowedSorts: Record<string, string> = {
         total_points: "best.total_points",
         stars_earned: "best.stars_earned",
@@ -135,8 +145,6 @@ export async function GET(request: Request) {
       }
       const orderColumn = allowedSorts[sortBy] || "best.total_points"
 
-      // SQL-level deduplication: best score per player per subject+level
-      // Uses DISTINCT ON to keep only the highest-scoring row per group
       const cteQuery = `
         WITH best AS (
           SELECT DISTINCT ON (lb.player_name, lb.subject_id, lb.level_id)
@@ -153,22 +161,20 @@ export async function GET(request: Request) {
         )
       `
 
-      // Count query
-      const countResult = await pool.query(
-        `${cteQuery} SELECT COUNT(*)::int AS total FROM best`,
-        params,
-      )
-      const totalCount: number = countResult.rows[0]?.total || 0
-
-      // Data query with pagination + sorting
-      const offset = (page - 1) * limit
       const dataResult = await pool.query(
         `${cteQuery}
-         SELECT * FROM best
+         SELECT *, COUNT(*) OVER()::int AS _total_count
+         FROM best
          ORDER BY ${orderColumn} ${sortOrder}
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, limit, offset],
       )
+
+      let totalCount: number = dataResult.rows[0]?._total_count ?? 0
+      if (dataResult.rows.length === 0 && page > 1) {
+        const countResult = await pool.query(`${cteQuery} SELECT COUNT(*)::int AS total FROM best`, params)
+        totalCount = countResult.rows[0]?.total || 0
+      }
 
       const payload = dataResult.rows.map((r) => ({
         id: r.id,
@@ -196,7 +202,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    // Require an active (enabled) authenticated student to submit scores
+    // Require an active (enabled & non-expired) authenticated student to submit scores
     const student = await getActiveStudent()
     if (!student) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -218,14 +224,15 @@ export async function POST(request: Request) {
     const safeCompleted = Math.max(0, Math.min(200, parseInt(questions_completed) || 0))
     const safeTotalQ = Math.max(0, Math.min(200, parseInt(total_questions) || 0))
 
-    // Get subject ID
-    const subjectResult = await pool.query("SELECT id FROM subjects WHERE name = $1", [subject])
+    // Resolve subject & level in parallel (saves 1 sequential round-trip)
+    const [subjectResult, levelResult] = await Promise.all([
+      pool.query("SELECT id FROM subjects WHERE name = $1", [subject]),
+      pool.query("SELECT id FROM levels WHERE level_number = $1", [Number.parseInt(level)]),
+    ])
+
     if (subjectResult.rows.length === 0) {
       return NextResponse.json({ error: "Subject not found" }, { status: 404 })
     }
-
-    // Get level ID
-    const levelResult = await pool.query("SELECT id FROM levels WHERE level_number = $1", [Number.parseInt(level)])
     if (levelResult.rows.length === 0) {
       return NextResponse.json({ error: "Level not found" }, { status: 404 })
     }
@@ -246,6 +253,9 @@ export async function POST(request: Request) {
         timed_out || false,
       ]
     )
+
+    // Invalidate cached years in case this is the first entry of a new year
+    globalForLb.__hmLeaderboardYearsCache = undefined
 
     return NextResponse.json(result.rows[0])
   } catch (error: any) {

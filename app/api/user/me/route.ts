@@ -16,18 +16,13 @@ export async function GET() {
 
     const studentIdText = String(student.id)
 
-    const [userRes, gameProgressRes, lbProgressRes, practiceUnitsRes, recentSessionsRes] = await Promise.all([
+    const [userRes, lbProgressRes, lbSummaryRes, practiceUnitsRes, recentSessionsRes] = await Promise.all([
       pool.query(
-        `SELECT id, name, email, image, grade, created_at FROM users WHERE id = $1`,
+        `SELECT id, name, email, image, grade,
+                TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, created_at
+         FROM users WHERE id = $1`,
         [student.id]
       ),
-      pool.query(
-        `SELECT subject_name, level_number, stars_earned, is_completed, best_score, last_attempted_at
-         FROM public.user_progress
-         WHERE user_id = $1
-         ORDER BY subject_name, level_number`,
-        [student.id]
-      ).catch(() => ({ rows: [] as any[] })),
       pool.query(
         `SELECT LOWER(s.name) AS subject_name,
                 l.level_number::int AS level_number,
@@ -41,6 +36,14 @@ export async function GET() {
          WHERE lb.user_id = $1
          GROUP BY LOWER(s.name), l.level_number
          ORDER BY LOWER(s.name), l.level_number`,
+        [studentIdText]
+      ).catch(() => ({ rows: [] as any[] })),
+      pool.query(
+        `SELECT COUNT(*)::int AS games_played,
+                COALESCE(MAX(total_points), 0)::int AS best_points,
+                COALESCE(SUM(total_points), 0)::int AS total_points
+         FROM leaderboard
+         WHERE user_id = $1`,
         [studentIdText]
       ).catch(() => ({ rows: [] as any[] })),
       pool.query(
@@ -101,20 +104,10 @@ export async function GET() {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    // Leaderboard aggregate (leaderboard.user_id is TEXT on Render DB)
-    let leaderboardSummary = { games_played: 0, best_points: 0, total_points: 0 }
-    try {
-      const lbRes = await pool.query(
-        `SELECT COUNT(*)::int AS games_played,
-                COALESCE(MAX(total_points), 0)::int AS best_points,
-                COALESCE(SUM(total_points), 0)::int AS total_points
-         FROM leaderboard
-         WHERE user_id = $1`,
-        [studentIdText]
-      )
-      if (lbRes.rows[0]) leaderboardSummary = lbRes.rows[0]
-    } catch {
-      /* ignore if user_id column not present */
+    const leaderboardSummary = lbSummaryRes.rows[0] || {
+      games_played: 0,
+      best_points: 0,
+      total_points: 0,
     }
 
     const units = practiceUnitsRes.rows.map((r) => ({
@@ -130,9 +123,7 @@ export async function GET() {
     const toReview = units.reduce((s, u) => s + u.to_review, 0)
     const unitsMastered = units.filter((u) => u.total_questions > 0 && u.completion_pct >= 90).length
 
-    // Use user_progress when populated, otherwise derive per-level game progress from leaderboard
-    const effectiveGameProgress =
-      gameProgressRes.rows.length > 0 ? gameProgressRes.rows : lbProgressRes.rows
+    const effectiveGameProgress = lbProgressRes.rows
 
     const totalStars = effectiveGameProgress.reduce((s, r) => s + (Number(r.stars_earned) || 0), 0)
     const levelsCompleted = effectiveGameProgress.filter((r) => r.is_completed).length

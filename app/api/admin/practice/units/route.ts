@@ -1,6 +1,7 @@
 import { pool } from "@/lib/db"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
+import { invalidatePracticeUnitsCache } from "@/lib/practice-units-cache"
 
 async function requireAdmin(request: Request): Promise<NextResponse | null> {
   return verifyAdminToken(request)
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
       [unit_no, unit_name.trim()]
     )
 
+    invalidatePracticeUnitsCache()
     return NextResponse.json(result.rows[0], { status: 201 })
   } catch (error: any) {
     if (error?.code === "23505") {
@@ -106,6 +108,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Unit not found" }, { status: 404 })
     }
 
+    invalidatePracticeUnitsCache()
     return NextResponse.json(result.rows[0])
   } catch (error: any) {
     console.error("[admin/practice/units] Error updating unit:", error)
@@ -149,6 +152,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Unit not found" }, { status: 404 })
     }
 
+    invalidatePracticeUnitsCache()
     return NextResponse.json({ message: "Unit deleted successfully", unit: result.rows[0] })
   } catch (error: any) {
     console.error("[admin/practice/units] Error deleting unit:", error)

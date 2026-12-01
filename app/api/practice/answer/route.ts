@@ -29,34 +29,35 @@ export async function POST(request: Request) {
 
     const validGuestToken = null
 
-    // Validate session exists, belongs to this student and is still open
-    const sessionResult = await pool.query(
-      `SELECT id, unit_id, ended_at FROM practice_sessions
-       WHERE id = $1 AND student_id = $2`,
-      [session_id, studentId]
+    // Validate session + load question in a single DB round-trip (saves 1 query per answer)
+    const lookupResult = await pool.query(
+      `SELECT ps.id AS session_id, ps.unit_id, ps.ended_at,
+              pq.id AS question_id, pq.question_type, pq.answer_data
+       FROM practice_sessions ps
+       LEFT JOIN practice_questions pq ON pq.id = $3
+       WHERE ps.id = $1 AND ps.student_id = $2`,
+      [session_id, studentId, question_id]
     )
 
-    if (sessionResult.rows.length === 0) {
+    if (lookupResult.rows.length === 0) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 })
     }
 
-    if (sessionResult.rows[0].ended_at) {
+    const row = lookupResult.rows[0]
+    if (row.ended_at) {
       return NextResponse.json({ error: "Session has already ended" }, { status: 400 })
     }
 
-    const unitId = sessionResult.rows[0].unit_id
-
-    // Fetch the question's correct answer from practice_questions
-    const questionResult = await pool.query(
-      "SELECT id, question_type, answer_data FROM practice_questions WHERE id = $1",
-      [question_id]
-    )
-
-    if (questionResult.rows.length === 0) {
+    if (!row.question_id) {
       return NextResponse.json({ error: "Question not found" }, { status: 404 })
     }
 
-    const question = questionResult.rows[0]
+    const unitId = row.unit_id
+    const question = {
+      id: row.question_id,
+      question_type: row.question_type,
+      answer_data: row.answer_data,
+    }
     const answerData =
       typeof question.answer_data === "string"
         ? JSON.parse(question.answer_data)
