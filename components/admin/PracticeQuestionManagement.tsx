@@ -146,7 +146,18 @@ export default function PracticeQuestionManagement({ onImport }: Props) {
     if (subjectFilter === "hg" && (q.unit_no >= 17 && q.unit_no <= 24)) return false
     if (unitFilter !== "all" && q.unit_no !== Number(unitFilter)) return false
     if (typeFilter !== "all" && q.question_type !== typeFilter) return false
-    if (search && !(q.question_text || "").toLowerCase().includes(search.toLowerCase())) return false
+    if (search.trim()) {
+      const qTerm = search.trim().toLowerCase()
+      const startsWithHash = qTerm.startsWith("#")
+      const idTerm = qTerm.replace(/^#/, "")
+      if (startsWithHash && /^\d+$/.test(idTerm)) {
+        if (String(q.id) !== idTerm) return false
+      } else {
+        const matchesText = (q.question_text || "").toLowerCase().includes(qTerm)
+        const matchesId = /^\d+$/.test(idTerm) && String(q.id) === idTerm
+        if (!matchesText && !matchesId) return false
+      }
+    }
     return true
   })
 
@@ -224,7 +235,7 @@ export default function PracticeQuestionManagement({ onImport }: Props) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search question text..."
+              placeholder="Search question text or Q. ID (#123)..."
               className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none shadow-sm"
             />
           </div>

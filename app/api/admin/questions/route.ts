@@ -48,8 +48,21 @@ export async function GET(request: NextRequest) {
     }
 
     if (search && search.trim().length > 0) {
-      whereClause += ` AND q.question_text ILIKE $${params.length + 1}`
-      params.push(`%${search.trim()}%`)
+      const trimmed = search.trim()
+      const startsWithHash = trimmed.startsWith("#")
+      const idCandidate = trimmed.replace(/^#/, "")
+      if (startsWithHash && /^\d+$/.test(idCandidate)) {
+        whereClause += ` AND q.id = $${params.length + 1}::bigint`
+        params.push(idCandidate)
+      } else if (/^\d+$/.test(idCandidate)) {
+        const textParamIdx = params.length + 1
+        const idParamIdx = params.length + 2
+        whereClause += ` AND (q.question_text ILIKE $${textParamIdx} OR q.id = $${idParamIdx}::bigint)`
+        params.push(`%${trimmed}%`, idCandidate)
+      } else {
+        whereClause += ` AND q.question_text ILIKE $${params.length + 1}`
+        params.push(`%${trimmed}%`)
+      }
     }
 
     let questionsQuery = `
