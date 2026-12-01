@@ -187,15 +187,26 @@ export async function GET(request: Request) {
         started_at: sessionRow.started_at,
         unit: { id: sessionRow.unit_id, unit_no: sessionRow.unit_no, unit_name: sessionRow.unit_name },
         total_questions: 0,
+        review_count: 0,
         questions: [],
       })
     }
 
     const questionsRes = await pool.query(
-      `SELECT id, question_type, question_text, instruction, image_url, answer_data
-       FROM practice_questions
-       WHERE id = ANY($1::bigint[])`,
-      [questionIds]
+      `SELECT pq.id, pq.question_type, pq.question_text, pq.instruction, pq.image_url, pq.answer_data,
+              last.is_correct AS last_correct
+       FROM practice_questions pq
+       LEFT JOIN LATERAL (
+         SELECT pa.is_correct FROM practice_attempts pa
+         WHERE pa.student_id = $2
+           AND pa.question_id = pq.id
+           AND pa.session_id <> $3
+           AND pa.attempted_at < $4
+         ORDER BY pa.attempted_at DESC
+         LIMIT 1
+       ) last ON true
+       WHERE pq.id = ANY($1::bigint[])`,
+      [questionIds, student.id, sessionRow.id, sessionRow.started_at]
     )
 
     // Preserve the served questions order
@@ -209,6 +220,7 @@ export async function GET(request: Request) {
           question_text: q.question_text,
           instruction: q.instruction,
           image_url: q.image_url,
+          is_review: q.last_correct === false,
         }
 
         const answerData = typeof q.answer_data === "string" ? JSON.parse(q.answer_data) : q.answer_data
@@ -231,6 +243,7 @@ export async function GET(request: Request) {
       started_at: sessionRow.started_at,
       unit: { id: sessionRow.unit_id, unit_no: sessionRow.unit_no, unit_name: sessionRow.unit_name },
       total_questions: clientQuestions.length,
+      review_count: clientQuestions.filter((q: any) => q.is_review).length,
       questions: clientQuestions,
     })
   } catch (error: any) {
