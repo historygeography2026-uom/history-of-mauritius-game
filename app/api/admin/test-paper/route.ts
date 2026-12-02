@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       title: String(body?.title || "Assessment Test Paper").trim(),
-      subtitle: String(body?.subtitle || "Mauritius Learning Hub").trim(),
+      subtitle: String(body?.subtitle || "PSAC Learning Hub").trim(),
       generated_at: new Date().toISOString(),
       requested_count: requestedCount,
       actual_count: formattedQuestions.length,

@@ -186,7 +186,7 @@ export default function Leaderboard() {
             <Sparkles className="h-8 w-8 text-amber-400 animate-pulse" />
           </div>
           <p className="text-lg text-muted-foreground md:text-xl">
-            Best scores from Mauritius Learning Hub heroes! <span className="emoji-icon">🎓</span>
+            Best scores from PSAC Learning Hub heroes! <span className="emoji-icon">🎓</span>
           </p>
         </div>
 

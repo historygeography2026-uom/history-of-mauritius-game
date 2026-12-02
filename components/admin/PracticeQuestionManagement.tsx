@@ -509,7 +509,7 @@ export default function PracticeQuestionManagement({ onImport }: Props) {
           <p>
             Showing {filtered.length} of {questions.length} total practice questions
           </p>
-          <p>Mauritius Learning Hub — Practice Administration</p>
+          <p>PSAC Learning Hub — Practice Administration</p>
         </div>
       </div>
 

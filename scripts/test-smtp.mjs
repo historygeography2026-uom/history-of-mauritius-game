@@ -13,7 +13,7 @@ dotenv.config()
 const testRecipient = process.argv[2]
 const brevoKey = process.env.BREVO_API_KEY?.trim()
 const fromEmail = (process.env.MAIL_FROM_EMAIL || process.env.SMTP_USER || "").trim()
-const fromName = (process.env.MAIL_FROM_NAME || "Mauritius Learning Hub").trim()
+const fromName = (process.env.MAIL_FROM_NAME || "PSAC Learning Hub").trim()
 
 if (brevoKey) {
   if (!fromEmail) {
@@ -44,7 +44,7 @@ if (brevoKey) {
         body: JSON.stringify({
           sender: { email: fromEmail, name: fromName },
           to: [{ email: testRecipient }],
-          subject: `${sampleCode} is your Mauritius Learning Hub test verification code`,
+          subject: `${sampleCode} is your PSAC Learning Hub test verification code`,
           textContent: `Brevo OTP test succeeded! Sample code: ${sampleCode}`,
           htmlContent: `<div style="font-family:Arial,sans-serif;padding:20px"><h2>Brevo OTP Test Succeeded ✅</h2><p>Your sample code is: <strong style="font-size:24px;letter-spacing:4px">${sampleCode}</strong></p></div>`,
         }),
@@ -88,7 +88,7 @@ if (brevoKey) {
       await transporter.sendMail({
         from,
         to: testRecipient,
-        subject: `${sampleCode} is your Mauritius Learning Hub test verification code`,
+        subject: `${sampleCode} is your PSAC Learning Hub test verification code`,
         text: `SMTP test succeeded! Sample OTP code: ${sampleCode}`,
         html: `<p><strong>SMTP test succeeded!</strong> Sample OTP code: <code>${sampleCode}</code></p>`,
       })

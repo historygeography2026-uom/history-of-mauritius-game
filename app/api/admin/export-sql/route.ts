@@ -119,7 +119,7 @@ export async function GET(request: Request) {
     }
 
     const chunks: string[] = []
-    chunks.push(`-- Mauritius Learning Hub — Database Backup\n`)
+    chunks.push(`-- PSAC Learning Hub — Database Backup\n`)
     chunks.push(`-- Generated: ${now.toISOString()}\n`)
     chunks.push(`-- Format: PostgreSQL restore-safe (exact IDs, DATE, ARRAY, JSONB, sequences)\n`)
     chunks.push(`-- ==========================================\n\n`)

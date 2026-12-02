@@ -274,7 +274,7 @@ export default function SubjectSelection() {
               <DodoIcon size={40} className="drop-shadow-md" />
             </span>
             <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold kid-heading bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">
-              Mauritius Learning Hub
+              PSAC Learning Hub
             </h1>
             <span className="text-3xl animate-float emoji-icon" style={{ animationDelay: "0.5s" }}>🌺</span>
           </div>

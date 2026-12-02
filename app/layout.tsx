@@ -20,7 +20,7 @@ const nunito = Nunito({
 })
 
 export const metadata: Metadata = {
-  title: 'Mauritius Learning Hub',
+  title: 'PSAC Learning Hub',
   description: 'A fun educational game for children to learn about the history and geography of Mauritius',
   icons: {
     icon: '/icon.svg',

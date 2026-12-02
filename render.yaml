@@ -43,7 +43,7 @@ services:
       - key: MAIL_FROM_EMAIL
         value: historygeography2026@gmail.com
       - key: MAIL_FROM_NAME
-        value: Mauritius Learning Hub
+        value: PSAC Learning Hub
 
       - key: RENDER_DISK_PATH
         value: /var/data

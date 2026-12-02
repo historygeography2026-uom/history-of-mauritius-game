@@ -6,7 +6,7 @@ interface DodoIconProps extends React.SVGProps<SVGSVGElement> {
 }
 
 /**
- * Universal vector Dodo icon for the Mauritius Learning Hub.
+ * Universal vector Dodo icon for the PSAC Learning Hub.
  * Renders reliably across all browsers and operating systems,
  * solving missing Unicode 13 emoji (U+1FAC4) issues on Windows.
  */

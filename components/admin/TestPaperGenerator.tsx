@@ -86,7 +86,7 @@ export default function TestPaperGenerator() {
   const [questionCount, setQuestionCount] = useState<number>(50)
   const [selectedTypes, setSelectedTypes] = useState<string[]>(ALL_TYPES.map((t) => t.key))
   const [paperTitle, setPaperTitle] = useState("Assessment Test Paper")
-  const [paperSubtitle, setPaperSubtitle] = useState("Mauritius Learning Hub")
+  const [paperSubtitle, setPaperSubtitle] = useState("PSAC Learning Hub")
   const [timeAllowed, setTimeAllowed] = useState("45 minutes")
   const [generating, setGenerating] = useState(false)
   const [downloadingMode, setDownloadingMode] = useState<"paper" | "answers" | null>(null)
