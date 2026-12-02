@@ -194,14 +194,18 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "A valid userId is required" }, { status: 400 })
     }
 
+    const target = await pool.query("SELECT id, email FROM users WHERE id = $1", [normalizedUserId])
+    if (target.rows.length === 0) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
+    }
+    if (isAdminEmail(target.rows[0].email)) {
+      return NextResponse.json({ error: "Protected admin accounts cannot be deleted." }, { status: 400 })
+    }
+
     const result = await pool.query(
       "DELETE FROM users WHERE id = $1 RETURNING id, email",
       [normalizedUserId]
     )
-
-    if (result.rows.length === 0) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 })
-    }
 
     // Immediately revoke any active session in memory
     setCachedAccountStatus(normalizedUserId, { isActive: false, activeUntil: null })
@@ -247,13 +251,21 @@ export async function PATCH(request: NextRequest) {
       }
 
       const cur = await pool.query(
-        `SELECT id, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until
+        `SELECT id, email, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until
          FROM users WHERE id = $1`,
         [normalizedUserId]
       )
       if (cur.rows.length === 0) return NextResponse.json({ error: "User not found" }, { status: 404 })
 
       const currentRow = cur.rows[0]
+      if (isAdminEmail(currentRow.email)) {
+        if ((hasIsActive && body.is_active === false) || (hasActiveUntil && explicitActiveUntil !== null)) {
+          return NextResponse.json(
+            { error: "Protected admin accounts cannot be disabled or given an expiry date." },
+            { status: 400 }
+          )
+        }
+      }
       const nextIsActive: boolean = hasIsActive ? Boolean(body.is_active) : currentRow.is_active !== false
       let nextActiveUntil: string | null =
         explicitActiveUntil !== undefined ? explicitActiveUntil : currentRow.active_until ?? null

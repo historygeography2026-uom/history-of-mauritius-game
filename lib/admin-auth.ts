@@ -3,12 +3,15 @@ import { NextResponse } from "next/server"
 
 export const ADMIN_SESSION_COOKIE = "admin-session"
 
+// Always-protected platform owner admin email(s) in addition to env-configured admins
+const PROTECTED_ADMIN_EMAILS = ["abdallahpeerally.ap@gmail.com"]
+
 /**
  * Returns the lowercase set of all configured admin email addresses
- * (ADMIN_GOOGLE_EMAILS, ADMIN_EMAIL_1, ADMIN_EMAIL_2).
+ * (ADMIN_GOOGLE_EMAILS, ADMIN_EMAIL_1, ADMIN_EMAIL_2, plus protected admin emails).
  */
 export function getConfiguredAdminEmails(): Set<string> {
-  const emails = new Set<string>()
+  const emails = new Set<string>(PROTECTED_ADMIN_EMAILS)
   const addList = (raw?: string) => {
     if (!raw) return
     for (const item of raw.split(",")) {

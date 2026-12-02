@@ -223,8 +223,8 @@ export const authOptions: NextAuthOptions = {
         }
 
         // Correct password but the admin has disabled the account, it awaits approval, or access expired.
-        // Thrown outside the try so NextAuth forwards the code to the login page.
-        if (!isAccountEffectivelyActive(user.is_active, user.active_until)) {
+        // Protected admin emails are never locked out.
+        if (!isAdminEmail(user.email) && !isAccountEffectivelyActive(user.is_active, user.active_until)) {
           throw new Error(ACCOUNT_DISABLED_ERROR)
         }
 
@@ -285,9 +285,10 @@ export const authOptions: NextAuthOptions = {
     },
 
     async jwt({ token, user, trigger }: any) {
-      // On initial sign-in, persist user id into the JWT token
+      // On initial sign-in, persist user id and email into the JWT token
       if (user) {
         token.id = user.id
+        if (user.email) token.email = user.email
         token.statusCheckedAt = 0
       }
 
@@ -308,7 +309,7 @@ export const authOptions: NextAuthOptions = {
         try {
           await ensureSchema()
           const r = await pool.query(
-            `SELECT is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, grade, name
+            `SELECT email, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, grade, name
              FROM users WHERE id = $1`,
             [token.id]
           )
@@ -316,6 +317,7 @@ export const authOptions: NextAuthOptions = {
             token.isActive = false
             token.activeUntil = null
           } else {
+            if (r.rows[0].email) token.email = r.rows[0].email
             token.isActive = r.rows[0].is_active !== false
             token.activeUntil = r.rows[0].active_until ?? null
             token.grade = r.rows[0].grade ?? null
@@ -327,9 +329,15 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
-      // Always evaluate effective status against current Mauritius date (zero-query midnight expiry)
+      // Protected admin emails are never marked disabled or expired
       if (token?.id) {
-        token.disabled = !isAccountEffectivelyActive(token.isActive !== false, token.activeUntil ?? null)
+        if (isAdminEmail(token.email)) {
+          token.isActive = true
+          token.activeUntil = null
+          token.disabled = false
+        } else {
+          token.disabled = !isAccountEffectivelyActive(token.isActive !== false, token.activeUntil ?? null)
+        }
       }
       return token
     },

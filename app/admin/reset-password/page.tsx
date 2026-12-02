@@ -176,8 +176,8 @@ export default function ResetPasswordPage() {
     }
   }
 
-  const isUserExpired = (user: AdminUser) => Boolean(user.active_until && user.active_until < todayMu)
-  const isUserEffectivelyActive = (user: AdminUser) => user.is_active && !isUserExpired(user)
+  const isUserExpired = (user: AdminUser) => !user.is_admin && Boolean(user.active_until && user.active_until < todayMu)
+  const isUserEffectivelyActive = (user: AdminUser) => Boolean(user.is_admin) || (user.is_active && !isUserExpired(user))
 
   const handleToggleActive = (user: AdminUser) => {
     const currentlyActive = isUserEffectivelyActive(user)
@@ -251,6 +251,13 @@ export default function ResetPasswordPage() {
   )
 
   const AccessUntilControl = ({ user }: { user: AdminUser }) => {
+    if (user.is_admin) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 whitespace-nowrap">
+          ∞ Never expires
+        </span>
+      )
+    }
     const expired = isUserExpired(user)
     const presetVal = getPresetValue(user.active_until)
     return (
@@ -291,6 +298,17 @@ export default function ResetPasswordPage() {
   }
 
   const StatusToggle = ({ user }: { user: AdminUser }) => {
+    if (user.is_admin) {
+      return (
+        <span
+          title="Protected admin account — cannot be disabled"
+          className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 whitespace-nowrap"
+        >
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          Protected
+        </span>
+      )
+    }
     const expired = user.is_active && isUserExpired(user)
     const effectiveActive = isUserEffectivelyActive(user)
     const style = effectiveActive
@@ -868,7 +886,8 @@ export default function ResetPasswordPage() {
                                   size="sm"
                                   className="shrink-0 text-red-600 border-red-200 hover:bg-red-50"
                                   onClick={() => handleDeleteUser(user)}
-                                  disabled={deletingUserId === user.id}
+                                  disabled={deletingUserId === user.id || Boolean(user.is_admin)}
+                                  title={user.is_admin ? "Protected admin account cannot be deleted" : "Delete user"}
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -1000,7 +1019,8 @@ export default function ResetPasswordPage() {
                                       size="sm"
                                       className="text-red-600 border-red-200 hover:bg-red-50 gap-1"
                                       onClick={() => handleDeleteUser(user)}
-                                      disabled={deletingUserId === user.id}
+                                      disabled={deletingUserId === user.id || Boolean(user.is_admin)}
+                                  title={user.is_admin ? "Protected admin account cannot be deleted" : "Delete user"}
                                     >
                                       <Trash2 className="h-4 w-4" />
                                       {deletingUserId === user.id ? "..." : ""}
