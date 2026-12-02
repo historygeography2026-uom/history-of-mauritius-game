@@ -111,7 +111,6 @@ export default function ResetPasswordPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [gradeFilter, setGradeFilter] = useState<"all" | "4" | "5" | "6" | "none">("all")
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled" | "expired">("all")
-  const [requireApproval, setRequireApproval] = useState<boolean | null>(null)
   const [savingUserId, setSavingUserId] = useState<number | null>(null)
 
   const ITEMS_PER_PAGE = 20
@@ -124,35 +123,6 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     setCurrentPage(1)
   }, [searchQuery, sortColumn, sortDirection, gradeFilter, statusFilter])
-
-  const fetchSettings = async () => {
-    try {
-      const res = await fetch("/api/admin/settings", { cache: "no-store" })
-      if (res.ok) setRequireApproval(Boolean((await res.json()).new_users_require_approval))
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const handleToggleApproval = async () => {
-    if (requireApproval === null) return
-    const next = !requireApproval
-    setError(null)
-    setMessage(null)
-    try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ new_users_require_approval: next }),
-      })
-      if (res.status === 401 || res.status === 403) return handleSessionError()
-      if (!res.ok) throw new Error("Failed to save setting")
-      setRequireApproval(next)
-      setMessage(next ? "New registrations now require your approval before they can log in." : "New registrations are now active immediately.")
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to save setting")
-    }
-  }
 
   const patchUser = async (user: AdminUser, body: Record<string, unknown>, fallbackMsg: string) => {
     setSavingUserId(user.id)
@@ -392,7 +362,6 @@ export default function ResetPasswordPage() {
           return
         }
         await fetchUsers()
-        await fetchSettings()
       } catch {
         router.replace("/admin")
       }
@@ -630,30 +599,6 @@ export default function ResetPasswordPage() {
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-4">
-              {/* Registration control */}
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-sm text-indigo-900">
-                  <p className="font-bold">Registration control</p>
-                  <p className="text-xs text-indigo-800/80">
-                    {requireApproval
-                      ? "New sign-ups are created as Disabled. Enable them below to give access."
-                      : "New sign-ups (after email OTP verification) can log in immediately."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleToggleApproval}
-                  disabled={requireApproval === null}
-                  role="switch"
-                  aria-checked={Boolean(requireApproval)}
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-50 ${
-                    requireApproval ? "bg-indigo-600 hover:bg-indigo-700" : "bg-slate-500 hover:bg-slate-600"
-                  }`}
-                >
-                  {requireApproval ? "🔒 Approval required: ON" : "🔓 Approval required: OFF"}
-                </button>
-              </div>
-
               {/* Info banner */}
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                 Passwords are stored securely as hashes and cannot be revealed. Use the Replace Password column to set a new one.

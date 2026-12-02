@@ -40,10 +40,10 @@ export async function setSetting(key: string, value: string): Promise<void> {
   getSettingsCache().set(key, { value, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS })
 }
 
+/**
+ * New student registrations always start Inactive / Pending until an admin
+ * manually approves & enables them in Admin User Management.
+ */
 export async function newUsersRequireApproval(): Promise<boolean> {
-  try {
-    return (await getSetting(SETTING_REQUIRE_APPROVAL)) === "true"
-  } catch {
-    return false
-  }
+  return true
 }

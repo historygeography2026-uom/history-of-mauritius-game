@@ -64,13 +64,15 @@ const ACCOUNT_STATUS_REFRESH_MS = 60 * 1000
 function PostgresAdapter(client: any): Adapter {
   return {
     createUser: async (user: any) => {
-      // New OAuth (Google) users follow the same "require admin approval" + default 31 Dec expiry rule
+      // New student Google sign-ups always start inactive until manually approved by an admin;
+      // protected admin emails are always active with no expiry.
       await ensureSchema()
-      const requireApproval = await newUsersRequireApproval()
-      const defaultUntil = getDefaultActiveUntil()
+      const admin = isAdminEmail(user.email)
+      const isActive = admin ? true : !(await newUsersRequireApproval())
+      const activeUntil = admin ? null : getDefaultActiveUntil()
       const result = await client.query(
         'INSERT INTO users (name, email, image, is_active, active_until, created_at, updated_at) VALUES ($1, $2, $3, $4, $5::date, NOW(), NOW()) RETURNING *',
-        [user.name, user.email, user.image, !requireApproval, defaultUntil]
+        [user.name, user.email, user.image, isActive, activeUntil]
       )
       return result.rows[0]
     },

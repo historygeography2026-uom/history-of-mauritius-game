@@ -5,6 +5,7 @@ import { ensureSchema } from "@/lib/schema"
 import { otpMatches, OTP_MAX_ATTEMPTS } from "@/lib/otp"
 import { newUsersRequireApproval } from "@/lib/app-settings"
 import { getDefaultActiveUntil } from "@/lib/account-access"
+import { isAdminEmail } from "@/lib/admin-auth"
 
 /**
  * Step 2 of registration: verify the e-mailed OTP and create the account.
@@ -59,8 +60,9 @@ export async function POST(request: Request) {
     }
 
     const payload = typeof pending.payload === "string" ? JSON.parse(pending.payload) : pending.payload
-    const isActive = !(await newUsersRequireApproval())
-    const activeUntil = getDefaultActiveUntil()
+    const admin = isAdminEmail(email)
+    const isActive = admin ? true : !(await newUsersRequireApproval())
+    const activeUntil = admin ? null : getDefaultActiveUntil()
 
     const result = await pool.query(
       `INSERT INTO users (email, name, password_hash, grade, is_active, active_until, email_verified, created_at, updated_at)
