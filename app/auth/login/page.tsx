@@ -85,7 +85,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-transparent flex items-center justify-center p-4 relative z-10">
-      <div className="w-full max-w-md">
+      <div className={`w-full ${isAccountDisabled ? "max-w-lg" : "max-w-md"}`}>
         <Link href="/">
           <Button className="kid-btn mb-4 bg-gradient-to-r from-secondary via-secondary/80 to-secondary text-white px-6 py-3">
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -94,66 +94,66 @@ export default function LoginPage() {
         </Link>
 
         {isAccountDisabled ? (
-          <Card className="kid-card border-red-300/70 bg-white/95 backdrop-blur-sm">
-            <CardContent className="p-6 sm:p-8 text-center flex flex-col items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-100 text-red-600 shadow-inner">
-                <AlertTriangle className="h-8 w-8" />
+          <Card className="kid-card overflow-hidden border-2 border-amber-300/80 bg-white/95 shadow-2xl backdrop-blur-sm">
+            <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500" />
+            <CardContent className="p-7 sm:p-10 text-center flex flex-col items-center gap-5">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-rose-100 text-amber-600 ring-8 ring-amber-50 shadow-inner">
+                <AlertTriangle className="h-10 w-10" />
               </div>
-              <div className="space-y-2">
-                <h1 className="text-2xl font-extrabold kid-heading text-slate-900">Account Not Active</h1>
-                <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
-                  ⚠️ {DISABLED_MESSAGE}
+
+              <div className="space-y-2.5">
+                <h1 className="text-3xl sm:text-4xl font-extrabold kid-heading tracking-tight text-slate-900">
+                  Account Currently Inactive
+                </h1>
+                <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-medium">
+                  Your account is currently not active. It may be{" "}
+                  <span className="font-bold text-slate-900">awaiting approval</span>,{" "}
+                  <span className="font-bold text-slate-900">disabled</span>, or its{" "}
+                  <span className="font-bold text-slate-900">access period has ended</span>.
                 </p>
               </div>
-              <div className="w-full rounded-2xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-900 leading-relaxed">
-                For any issues, please contact the administrator at{" "}
-                <a
-                  href={`mailto:${ADMIN_CONTACT_EMAIL}`}
-                  className="font-bold underline break-all hover:text-red-700"
-                >
-                  {ADMIN_CONTACT_EMAIL}
-                </a>{" "}
-                or contact us via our{" "}
-                <a
-                  href={ADMIN_FACEBOOK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold underline hover:text-red-700"
-                >
-                  Facebook page
-                </a>.
+
+              <div className="w-full rounded-2xl border-2 border-amber-200/80 bg-gradient-to-br from-amber-50/95 to-orange-50/75 p-5 sm:p-6 space-y-4 text-center">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+                  Need help? Contact us
+                </p>
+                <p className="text-base text-slate-800 leading-relaxed">
+                  For any issues or to reactivate your account, please reach out to the administrator by email or through our Facebook page:
+                </p>
+
+                <div className="flex flex-col gap-3 pt-1">
+                  <a
+                    href={`mailto:${ADMIN_CONTACT_EMAIL}`}
+                    className="kid-btn inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-primary to-blue-600 px-5 py-3.5 text-base sm:text-lg font-bold text-white shadow-md transition-transform hover:scale-[1.01] active:scale-[0.99]"
+                  >
+                    <Mail className="h-5 w-5 shrink-0" />
+                    <span className="break-all">{ADMIN_CONTACT_EMAIL}</span>
+                  </a>
+                  <a
+                    href={ADMIN_FACEBOOK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="kid-btn inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3.5 text-base sm:text-lg font-bold text-white shadow-md transition-transform hover:scale-[1.01] active:scale-[0.99]"
+                  >
+                    <ExternalLink className="h-5 w-5 shrink-0" />
+                    <span>Message us on Facebook</span>
+                  </a>
+                </div>
               </div>
-              <div className="flex flex-col gap-2.5 w-full pt-1">
-                <a
-                  href={`mailto:${ADMIN_CONTACT_EMAIL}`}
-                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary to-blue-600 px-5 py-3 text-sm sm:text-base font-bold text-white shadow-md hover:opacity-95"
-                >
-                  <Mail className="h-4 w-4 shrink-0" />
-                  Email Administrator
-                </a>
-                <a
-                  href={ADMIN_FACEBOOK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm sm:text-base font-bold text-white shadow-md hover:opacity-95"
-                >
-                  <ExternalLink className="h-4 w-4 shrink-0" />
-                  Contact via Facebook Page
-                </a>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full mt-1"
-                  onClick={() => {
-                    setIsAccountDisabled(false)
-                    setError(null)
-                    setPassword("")
-                    if (urlError) router.replace("/auth/login")
-                  }}
-                >
-                  ← Try a Different Account
-                </Button>
-              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full py-5 text-base font-semibold rounded-xl border-2 border-slate-200 text-slate-700 hover:bg-slate-50"
+                onClick={() => {
+                  setIsAccountDisabled(false)
+                  setError(null)
+                  setPassword("")
+                  if (urlError) router.replace("/auth/login")
+                }}
+              >
+                ← Try a Different Account
+              </Button>
             </CardContent>
           </Card>
         ) : (

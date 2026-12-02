@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { ArrowLeft, LogIn, LogOut, Sparkles, Lock } from "lucide-react"
+import { ArrowLeft, LogIn, LogOut, Sparkles, Lock, Mail, ExternalLink, AlertTriangle } from "lucide-react"
 
 const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
 const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
@@ -19,44 +19,69 @@ export default function PracticeLoginGate({
   if (disabled) {
     return (
       <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-3xl border-2 border-amber-200 bg-white/95 p-6 sm:p-8 text-center shadow-xl backdrop-blur-sm">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-600 shadow-inner">
-            <Lock className="h-8 w-8" />
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Account Inactive
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed">
-            Your account is currently disabled or its access period has ended, so you cannot access{" "}
-            <span className="font-bold text-slate-800">{title}</span> right now.
-          </p>
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900 leading-relaxed">
-            For any issues, please contact the administrator at{" "}
-            <a href={`mailto:${ADMIN_CONTACT_EMAIL}`} className="font-bold underline break-all">
-              {ADMIN_CONTACT_EMAIL}
-            </a>{" "}
-            or contact us via our{" "}
-            <a href={ADMIN_FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="font-bold underline">
-              Facebook page
-            </a>.
-          </div>
+        <div className="w-full max-w-lg overflow-hidden rounded-3xl border-2 border-amber-300/80 bg-white/95 text-center shadow-2xl backdrop-blur-sm">
+          <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500" />
+          <div className="p-7 sm:p-10 flex flex-col items-center gap-5">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-rose-100 text-amber-600 ring-8 ring-amber-50 shadow-inner">
+              <AlertTriangle className="h-10 w-10" />
+            </div>
 
-          <div className="mt-6 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/auth/login" })}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-3.5 text-base font-extrabold text-white shadow-md transition-transform hover:scale-[1.02] active:scale-95"
-            >
-              <LogOut className="h-5 w-5" />
-              Sign Out
-            </button>
-            <Link
-              href="/"
-              className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Home
-            </Link>
+            <div className="space-y-2.5">
+              <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                Account Currently Inactive
+              </h1>
+              <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-medium">
+                Your account is currently not active — it may be{" "}
+                <span className="font-bold text-slate-900">disabled</span> or its{" "}
+                <span className="font-bold text-slate-900">access period has ended</span>, so{" "}
+                <span className="font-bold text-slate-900">{title}</span> is temporarily unavailable.
+              </p>
+            </div>
+
+            <div className="w-full rounded-2xl border-2 border-amber-200/80 bg-gradient-to-br from-amber-50/95 to-orange-50/75 p-5 sm:p-6 space-y-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+                Need help? Contact us
+              </p>
+              <p className="text-base text-slate-800 leading-relaxed">
+                For any issues or to reactivate your account, please contact the administrator by email or via our Facebook page:
+              </p>
+              <div className="flex flex-col gap-3 pt-1">
+                <a
+                  href={`mailto:${ADMIN_CONTACT_EMAIL}`}
+                  className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-primary to-blue-600 px-5 py-3.5 text-base sm:text-lg font-bold text-white shadow-md transition-transform hover:scale-[1.01] active:scale-[0.99]"
+                >
+                  <Mail className="h-5 w-5 shrink-0" />
+                  <span className="break-all">{ADMIN_CONTACT_EMAIL}</span>
+                </a>
+                <a
+                  href={ADMIN_FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3.5 text-base sm:text-lg font-bold text-white shadow-md transition-transform hover:scale-[1.01] active:scale-[0.99]"
+                >
+                  <ExternalLink className="h-5 w-5 shrink-0" />
+                  <span>Message us on Facebook</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 w-full pt-1">
+              <button
+                type="button"
+                onClick={() => signOut({ callbackUrl: "/auth/login" })}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 py-3 text-base font-extrabold text-white shadow-md transition-transform hover:scale-[1.02] active:scale-95"
+              >
+                <LogOut className="h-5 w-5" />
+                Sign Out
+              </button>
+              <Link
+                href="/"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-slate-200 bg-white px-5 py-3 text-base font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Home
+              </Link>
+            </div>
           </div>
         </div>
       </main>
