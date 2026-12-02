@@ -19,7 +19,7 @@ const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
 const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
 
 const DISABLED_MESSAGE =
-  "Your account is currently not active. It may be awaiting approval, disabled, or its access period has ended."
+  "Your account is currently not active. It may be awaiting approval or its access period has ended."
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -107,8 +107,7 @@ export default function LoginPage() {
                 </h1>
                 <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-medium">
                   Your account is currently not active. It may be{" "}
-                  <span className="font-bold text-slate-900">awaiting approval</span>,{" "}
-                  <span className="font-bold text-slate-900">disabled</span>, or its{" "}
+                  <span className="font-bold text-slate-900">awaiting approval</span> or its{" "}
                   <span className="font-bold text-slate-900">access period has ended</span>.
                 </p>
               </div>
