@@ -256,7 +256,7 @@ export default function MultipleChoiceGame({
               disabled={showResult}
               className={`h-auto w-full justify-start p-2.5 text-left text-sm font-black transition-all rounded-2xl ${
                 showResult
-                  ? index === question.correctAnswer
+                  ? selectedAnswer === index && isCorrect
                     ? "bg-gradient-to-r from-green-500 to-emerald-600 text-white border-4 border-green-300 shadow-xl ring-4 ring-green-300 scale-[1.02]"
                     : selectedAnswer === index
                       ? "bg-gradient-to-r from-red-500 to-rose-600 text-white border-4 border-red-300 ring-4 ring-red-300"
@@ -278,8 +278,8 @@ export default function MultipleChoiceGame({
           <div
             className={`rounded-xl p-2 text-center ${isCorrect ? "bg-gradient-to-br from-green-100 to-green-200 border-2 border-green-400" : "bg-gradient-to-br from-orange-100 to-orange-200 border-2 border-orange-400"}`}
           >
-            <p className="mb-0.5 text-lg font-bold">{isCorrect ? "🎉 Awesome!" : "💪 Good try!"}</p>
-            <p className="text-xs text-card-foreground">{question.funFact}</p>
+            <p className="mb-0.5 text-lg font-bold">{isCorrect ? "🎉 Awesome!" : "💪 Good try! Not quite right."}</p>
+            {isCorrect && question.funFact && <p className="text-xs text-card-foreground">{question.funFact}</p>}
           </div>
 
           <Button

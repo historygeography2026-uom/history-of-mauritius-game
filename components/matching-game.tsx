@@ -101,7 +101,7 @@ export default function MatchingGame({
     setGaveUp(true)
     setFeedback({ show: false, correct: false })
     setMascotMood("encouraging")
-    setMascotMessage("No worries! Study the correct pairs and try again next time! 💪")
+    setMascotMessage("No worries! Try again next time! 💪")
   }
 
   // Instant evaluation function when both sides are picked
@@ -340,19 +340,12 @@ export default function MatchingGame({
           </div>
         </div>
 
-        {/* Give up review mode */}
+        {/* Skipped state (no answers revealed) */}
         {gaveUp && (
-          <div className="mt-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300">
-            <h4 className="font-extrabold text-amber-900 mb-3 text-center text-base">📖 Study the Correct Pairs:</h4>
-            <div className="space-y-2">
-              {matchPairs.map((p, i) => (
-                <div key={i} className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-amber-200 text-sm font-bold">
-                  <span className="text-blue-700">{p.left}</span>
-                  <span className="text-amber-600 font-black">➔</span>
-                  <span className="text-emerald-700">{p.right}</span>
-                </div>
-              ))}
-            </div>
+          <div className="mt-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-center">
+            <p className="font-extrabold text-amber-900 text-base">
+              💪 No worries! Tap Continue to move to the next question.
+            </p>
           </div>
         )}
 
@@ -365,7 +358,7 @@ export default function MatchingGame({
               onClick={handleGiveUp}
               className="text-xs text-slate-500 hover:text-red-600 border-slate-300 rounded-full font-bold"
             >
-              Show Answers
+              Skip Question
             </Button>
           )}
 

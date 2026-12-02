@@ -261,7 +261,7 @@ export default function FillInBlanksGame({
                   : "border-red-500 text-red-600"
                 : "border-primary text-primary"
             }`}>
-              {showResult ? correctAnswer : answer || "?"}
+              {answer || "?"}
             </span>
             {sentenceParts[1] || ""}
           </p>
@@ -307,10 +307,7 @@ export default function FillInBlanksGame({
             className={`rounded-2xl p-4 text-center ${isCorrect ? "bg-gradient-to-br from-green-100 to-green-200 border-2 border-green-400" : "bg-gradient-to-br from-orange-100 to-orange-200 border-2 border-orange-400"}`}
           >
             <p className="text-2xl md:text-3xl font-bold text-card-foreground mb-1">
-              {isCorrect ? "🎉 Correct!" : "💪 Nice try!"}
-            </p>
-            <p className="text-base text-card-foreground">
-              The answer is: <span className="font-bold text-primary text-lg">{correctAnswer}</span>
+              {isCorrect ? "🎉 Correct!" : "💪 Nice try! Not quite right."}
             </p>
           </div>
 

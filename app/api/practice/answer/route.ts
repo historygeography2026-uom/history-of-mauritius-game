@@ -88,7 +88,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       is_correct: result.is_correct,
-      correct_answer: result.correct_answer,
     })
   } catch (error: any) {
     console.error("[practice/answer] Error:", error)

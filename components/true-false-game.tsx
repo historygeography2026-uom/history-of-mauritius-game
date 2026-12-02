@@ -241,7 +241,9 @@ export default function TrueFalseGame({
             <p className="mb-1 text-2xl md:text-3xl font-bold text-card-foreground">
               {isCorrect ? "🎉 Correct!" : "💪 Not quite!"}
             </p>
-            <p className="text-base text-card-foreground">{question.explanation}</p>
+            {isCorrect && question.explanation && (
+              <p className="text-base text-card-foreground">{question.explanation}</p>
+            )}
           </div>
 
           <Button

@@ -162,7 +162,7 @@ export default function PracticeQuestionRenderer({
           <div className="grid gap-3">
             {question.options.map((option, idx) => {
               const isSelected = selectedAnswer === option
-              const isCorrectOption = isAnswered && feedback?.correct_answer === option
+              const isCorrectOption = isAnswered && isSelected && Boolean(feedback?.is_correct)
               const isWrongSelection = isAnswered && isSelected && !feedback?.is_correct
 
               return (
@@ -198,7 +198,7 @@ export default function PracticeQuestionRenderer({
           <div className="grid grid-cols-2 gap-4">
             {[true, false].map((val) => {
               const isSelected = selectedAnswer === val
-              const isCorrect = isAnswered && feedback?.correct_answer === val
+              const isCorrect = isAnswered && isSelected && Boolean(feedback?.is_correct)
               const isWrong = isAnswered && isSelected && !feedback?.is_correct
 
               return (
@@ -235,11 +235,6 @@ export default function PracticeQuestionRenderer({
               className="text-lg py-5 text-center font-medium"
               onKeyDown={(e) => e.key === "Enter" && !isAnswered && fillText.trim() && handleSubmit()}
             />
-            {isAnswered && !feedback?.is_correct && (
-              <p className="text-sm text-green-600 font-medium text-center">
-                Correct answer: <strong>{feedback?.correct_answer}</strong>
-              </p>
-            )}
           </div>
         )}
 
@@ -322,17 +317,6 @@ export default function PracticeQuestionRenderer({
                 ))}
               </div>
             )}
-
-            {isAnswered && !feedback?.is_correct && (
-              <div className="p-3 bg-green-50 rounded-lg">
-                <p className="text-xs font-bold text-green-600 mb-1">Correct Matches:</p>
-                {Array.isArray(feedback?.correct_answer) && feedback.correct_answer.map((p: any, i: number) => (
-                  <div key={i} className="text-sm text-green-700">
-                    {p.left} → {p.right}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
@@ -381,17 +365,6 @@ export default function PracticeQuestionRenderer({
                 )}
               </div>
             ))}
-
-            {isAnswered && !feedback?.is_correct && (
-              <div className="p-3 bg-green-50 rounded-lg mt-2">
-                <p className="text-xs font-bold text-green-600 mb-1">Correct Order:</p>
-                {Array.isArray(feedback?.correct_answer) && feedback.correct_answer.map((item: string, i: number) => (
-                  <div key={i} className="text-sm text-green-700">
-                    {i + 1}. {item}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
       </Card>

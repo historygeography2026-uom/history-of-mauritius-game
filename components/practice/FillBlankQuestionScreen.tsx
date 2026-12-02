@@ -48,7 +48,6 @@ export default function FillBlankQuestionScreen({
   const [value, setValue] = useState("")
   const [checked, setChecked] = useState(false)
   const [isCorrect, setIsCorrect] = useState(false)
-  const [correctAnswer, setCorrectAnswer] = useState<string>("")
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -71,7 +70,6 @@ export default function FillBlankQuestionScreen({
       const result = await onAnswer(value.trim())
       const correct = Boolean(result.is_correct)
       setIsCorrect(correct)
-      setCorrectAnswer(String(result.correct_answer || ""))
       setChecked(true)
 
       if (correct) {
@@ -173,10 +171,7 @@ export default function FillBlankQuestionScreen({
               {isCorrect ? (
                 "🎉 That's right! Excellent job! ⭐"
               ) : (
-                <p>
-                  💪 Good try! The correct answer is:{" "}
-                  <span className="underline decoration-2">{correctAnswer}</span>
-                </p>
+                "💪 Good try! Not quite right — keep practising!"
               )}
             </div>
           )}

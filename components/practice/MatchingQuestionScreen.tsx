@@ -59,7 +59,6 @@ export default function MatchingQuestionScreen({
   const [matches, setMatches] = useState<Record<string, string>>({}) // { left: right }
   const [checked, setChecked] = useState(false)
   const [allCorrect, setAllCorrect] = useState(false)
-  const [correctPairs, setCorrectPairs] = useState<Array<{ left: string; right: string }>>([])
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -133,10 +132,6 @@ export default function MatchingQuestionScreen({
       const result = await onAnswer(pairs)
       const correct = Boolean(result.is_correct)
       setAllCorrect(correct)
-
-      if (Array.isArray(result.correct_answer)) {
-        setCorrectPairs(result.correct_answer)
-      }
       setChecked(true)
 
       if (correct) {
@@ -148,11 +143,6 @@ export default function MatchingQuestionScreen({
       setSubmitting(false)
     }
   }
-
-  const correctMap: Record<string, string> = {}
-  correctPairs.forEach((p) => {
-    correctMap[p.left] = p.right
-  })
 
   return (
     <main className="relative z-10 min-h-screen px-3 sm:px-4 py-3 sm:py-6 font-sans">
@@ -213,13 +203,12 @@ export default function MatchingQuestionScreen({
               {left_items.map((item) => {
                 const pairIndex = pairIndexForLeft(item)
                 const isSelected = selectedLeft === item
-                const isCorrectPair = checked && correctMap[item] === matches[item]
 
                 // Default matching screenshot: Blue-Indigo-Purple gradient
                 let style = "bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 text-white shadow-md hover:from-blue-600 hover:to-purple-600"
 
                 if (checked && pairIndex >= 0) {
-                  style = isCorrectPair
+                  style = allCorrect
                     ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xl ring-4 ring-emerald-300"
                     : "bg-gradient-to-r from-rose-500 to-red-500 text-white ring-4 ring-rose-300"
                 } else if (pairIndex >= 0) {
@@ -242,7 +231,7 @@ export default function MatchingQuestionScreen({
                         <X className="h-3.5 w-3.5" />
                       </span>
                     )}
-                    {checked && isCorrectPair && (
+                    {checked && allCorrect && (
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-emerald-600 shadow-sm">
                         <Check className="h-3.5 w-3.5 stroke-[3]" />
                       </span>
@@ -258,14 +247,12 @@ export default function MatchingQuestionScreen({
               {right_items.map((item) => {
                 const pairIndex = pairIndexForRight(item)
                 const isSelected = selectedRight === item
-                const leftKey = Object.keys(matches).find((k) => matches[k] === item)
-                const isCorrectPair = leftKey ? correctMap[leftKey] === item : false
 
                 // Default matching screenshot: Amber-Orange gradient
                 let style = "bg-gradient-to-r from-amber-500 to-orange-400 text-white shadow-md hover:from-amber-600 hover:to-orange-500"
 
                 if (checked && pairIndex >= 0) {
-                  style = isCorrectPair
+                  style = allCorrect
                     ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xl ring-4 ring-emerald-300"
                     : "bg-gradient-to-r from-rose-500 to-red-500 text-white ring-4 ring-rose-300"
                 } else if (pairIndex >= 0) {
@@ -283,7 +270,7 @@ export default function MatchingQuestionScreen({
                     className={`flex min-h-[3.5rem] sm:min-h-[4rem] items-center justify-between gap-2 rounded-2xl p-3 sm:p-4 text-left text-xs sm:text-base font-bold transition-all ${style}`}
                   >
                     <span className="leading-snug">{item}</span>
-                    {checked && isCorrectPair && (
+                    {checked && allCorrect && (
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-emerald-600 shadow-sm">
                         <Check className="h-3.5 w-3.5 stroke-[3]" />
                       </span>
@@ -305,7 +292,7 @@ export default function MatchingQuestionScreen({
             >
               {allCorrect
                 ? "🎉 All pairs matched correctly! You're a star! ⭐"
-                : "💪 Great effort! Check the green pairs for the correct matches!"}
+                : "💪 Great effort! Not all pairs were right — keep practising!"}
             </div>
           )}
 

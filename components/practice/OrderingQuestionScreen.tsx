@@ -58,7 +58,6 @@ export default function OrderingQuestionScreen({
   )
   const [checked, setChecked] = useState(false)
   const [isCorrect, setIsCorrect] = useState(false)
-  const [correctOrder, setCorrectOrder] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -85,10 +84,6 @@ export default function OrderingQuestionScreen({
       const result = await onAnswer(items.map((i) => i.label))
       const correct = Boolean(result.is_correct)
       setIsCorrect(correct)
-
-      if (Array.isArray(result.correct_answer)) {
-        setCorrectOrder(result.correct_answer)
-      }
       setChecked(true)
 
       if (correct) {
@@ -101,7 +96,6 @@ export default function OrderingQuestionScreen({
     }
   }
 
-  const correctLabels = correctOrder.length > 0 ? correctOrder : []
   return (
     <main className="relative z-10 min-h-screen px-3 sm:px-4 py-3 sm:py-6 font-sans">
       <div className="mx-auto max-w-2xl">
@@ -156,12 +150,11 @@ export default function OrderingQuestionScreen({
           {/* Ordering items list */}
           <ol className="flex flex-col gap-2 sm:gap-3 mt-3 sm:mt-4">
             {items.map((item, index) => {
-              const inRightSpot = checked && correctLabels.length > 0 && item.label === correctLabels[index]
               const badgeGradient = NUMBER_BADGES[index % NUMBER_BADGES.length]
 
               let itemStyle = "border border-slate-200 bg-white text-slate-800 shadow-sm"
               if (checked) {
-                itemStyle = inRightSpot
+                itemStyle = isCorrect
                   ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xl ring-4 ring-emerald-300"
                   : "bg-gradient-to-r from-rose-500 to-red-500 text-white ring-4 ring-rose-300"
               }
@@ -215,7 +208,7 @@ export default function OrderingQuestionScreen({
             >
               {isCorrect
                 ? "🎉 Perfect order! You nailed it! ⭐"
-                : "💪 Almost! The green boxes are in the right position!"}
+                : "💪 Not quite the right order — keep practising!"}
             </div>
           )}
 

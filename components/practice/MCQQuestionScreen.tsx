@@ -56,7 +56,6 @@ export default function MCQQuestionScreen({
   const [selected, setSelected] = useState<number | null>(null)
   const [checked, setChecked] = useState(false)
   const [isCorrect, setIsCorrect] = useState(false)
-  const [correctIndex, setCorrectIndex] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -80,12 +79,6 @@ export default function MCQQuestionScreen({
       const result = await onAnswer(selectedOption)
       const correct = Boolean(result.is_correct)
       setIsCorrect(correct)
-
-      const targetAnswer = String(result?.correct_answer ?? "").toLowerCase().trim()
-      const cIdx = (question.options || []).findIndex(
-        (o) => String(o ?? "").toLowerCase().trim() === targetAnswer
-      )
-      setCorrectIndex(cIdx >= 0 ? cIdx : null)
       setChecked(true)
 
       if (correct) {
@@ -156,13 +149,13 @@ export default function MCQQuestionScreen({
           <div className="grid grid-cols-1 gap-2.5 sm:gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Answer options">
             {(question.options || []).map((option, i) => {
               const isSelected = selected === i
-              const isRightAnswer = checked && correctIndex !== null && i === correctIndex
+              const isRightSelection = checked && isSelected && isCorrect
               const isWrongSelection = checked && isSelected && !isCorrect
               const defaultTheme = OPTION_THEMES[i % OPTION_THEMES.length]
 
               let cardStyle = defaultTheme
 
-              if (isRightAnswer) {
+              if (isRightSelection) {
                 cardStyle = "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xl ring-4 ring-emerald-300 scale-[1.02]"
               } else if (isWrongSelection) {
                 cardStyle = "bg-gradient-to-r from-rose-500 to-red-500 text-white ring-4 ring-rose-300"
@@ -186,7 +179,7 @@ export default function MCQQuestionScreen({
                     {String.fromCharCode(65 + i)}
                   </span>
                   <span className="flex-1 leading-snug">{option}</span>
-                  {isRightAnswer && (
+                  {isRightSelection && (
                     <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full bg-white text-emerald-600 shadow-sm">
                       <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5 stroke-[3]" />
                     </span>
@@ -210,7 +203,7 @@ export default function MCQQuestionScreen({
                   : "bg-amber-100 text-amber-900 border border-amber-300"
               }`}
             >
-              {isCorrect ? "🎉 Awesome! You got it right! ⭐" : "💪 Good try! Look at the green box for the right answer!"}
+              {isCorrect ? "🎉 Awesome! You got it right! ⭐" : "💪 Good try! Not quite right — keep practising!"}
             </div>
           )}
 

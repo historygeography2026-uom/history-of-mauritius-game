@@ -157,7 +157,6 @@ export default function ReorderGame({
       const confettiTimer = window.setTimeout(() => setShowConfetti(false), 3000)
       pendingTimeoutsRef.current.push(confettiTimer)
     } else {
-      setItems([...correctOrder])
       setMascotMood("encouraging")
       setMascotMessage(getRandomMessage("wrong"))
       playWrong()
@@ -270,13 +269,13 @@ export default function ReorderGame({
                 : showResult && wasCorrect
                   ? "border-green-400 bg-gradient-to-r from-green-100 to-green-200"
                   : showResult && !wasCorrect
-                    ? "border-blue-300 bg-gradient-to-r from-blue-50 to-blue-100"
+                    ? "border-rose-300 bg-gradient-to-r from-rose-50 to-orange-50"
                     : "border-primary/30 bg-gradient-to-r from-blue-50 to-purple-50 hover:border-primary"
             }`}
           >
             {!showResult && <GripVertical className="h-6 w-6 text-muted-foreground" />}
             {showResult && wasCorrect && <span className="text-xl">✓</span>}
-            {showResult && !wasCorrect && <span className="text-sm font-bold text-blue-500 w-5 text-center">{index + 1}</span>}
+            {showResult && !wasCorrect && <span className="text-sm font-bold text-rose-500 w-5 text-center">{index + 1}</span>}
             <div className="flex-1">
               {item.year && <p className="text-lg font-bold text-primary">{item.year}</p>}
               <p className="text-base text-card-foreground break-words">{item.event || "Event"}</p>
@@ -297,14 +296,11 @@ export default function ReorderGame({
           <div className={`rounded-2xl p-3 text-center ${
             wasCorrect
               ? "bg-gradient-to-br from-green-100 to-green-200 border-2 border-green-400"
-              : "bg-gradient-to-br from-blue-100 to-blue-200 border-2 border-blue-400"
+              : "bg-gradient-to-br from-orange-100 to-orange-200 border-2 border-orange-400"
           }`}>
             <p className="text-2xl md:text-3xl font-bold text-card-foreground">
-              {wasCorrect ? "🎉 Perfect Timeline!" : "📖 Here is the correct order!"}
+              {wasCorrect ? "🎉 Perfect Timeline!" : "💪 Not quite the right order!"}
             </p>
-            {!wasCorrect && (
-              <p className="mt-1 text-base text-card-foreground">Study the numbered order above!</p>
-            )}
           </div>
 
           <Button
