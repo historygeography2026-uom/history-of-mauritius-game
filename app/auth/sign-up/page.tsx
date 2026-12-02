@@ -10,9 +10,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Info } from "lucide-react"
 
 export const dynamic = 'force-dynamic'
+
+const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
+const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
 
 const GRADES = [
   { value: "4", label: "Grade 4" },
@@ -149,10 +152,36 @@ export default function SignUpPage() {
               {step === "details" ? <>Join the Adventure! <span className="emoji-icon">✨</span></> : "Check your email"}
             </CardTitle>
             <CardDescription>
-              {step === "details" ? "Create your account to start learning" : "Enter the verification code to activate your account"}
+              {step === "details" ? "Create your student account" : "Enter the 6-digit verification code sent to your email"}
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <div className="mb-5 rounded-2xl border-2 border-amber-200/90 bg-gradient-to-br from-amber-50/95 to-orange-50/75 p-4 text-left space-y-1.5">
+              <p className="text-sm font-extrabold text-amber-900 flex items-center gap-1.5">
+                <Info className="h-4 w-4 shrink-0 text-amber-600" />
+                Account Approval Notice
+              </p>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                After registering (via <span className="font-semibold text-slate-900">Google</span> or{" "}
+                <span className="font-semibold text-slate-900">email</span>), your account will be activated once approved by the administrator.
+                For activation or any issues, contact{" "}
+                <a
+                  href={`mailto:${ADMIN_CONTACT_EMAIL}`}
+                  className="font-bold text-primary underline break-all"
+                >
+                  {ADMIN_CONTACT_EMAIL}
+                </a>{" "}
+                or message our{" "}
+                <a
+                  href={ADMIN_FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-primary underline"
+                >
+                  Facebook page
+                </a>.
+              </p>
+            </div>
             {step === "details" ? (
               <form onSubmit={handleSendCode}>
                 <div className="flex flex-col gap-4">

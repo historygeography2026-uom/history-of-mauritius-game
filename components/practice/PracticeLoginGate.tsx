@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { signOut } from "next-auth/react"
-import { ArrowLeft, LogIn, LogOut, Sparkles, Lock, Mail, ExternalLink, AlertTriangle } from "lucide-react"
+import { ArrowLeft, LogIn, LogOut, Sparkles, Lock, Mail, ExternalLink, AlertTriangle, CheckCircle2 } from "lucide-react"
 
 const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
 const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
@@ -11,39 +11,75 @@ export default function PracticeLoginGate({
   redirectTo = "/practice",
   title = "Practice Mode",
   disabled = false,
+  pending = false,
 }: {
   redirectTo?: string
   title?: string
   disabled?: boolean
+  pending?: boolean
 }) {
   if (disabled) {
     return (
       <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-lg overflow-hidden rounded-3xl border-2 border-amber-300/80 bg-white/95 text-center shadow-2xl backdrop-blur-sm">
-          <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500" />
+        <div
+          className={`w-full max-w-lg overflow-hidden rounded-3xl border-2 bg-white/95 text-center shadow-2xl backdrop-blur-sm ${
+            pending ? "border-emerald-300/80" : "border-amber-300/80"
+          }`}
+        >
+          <div
+            className={`h-2 w-full bg-gradient-to-r ${
+              pending ? "from-emerald-400 via-teal-500 to-cyan-500" : "from-amber-400 via-orange-500 to-rose-500"
+            }`}
+          />
           <div className="p-7 sm:p-10 flex flex-col items-center gap-5">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-rose-100 text-amber-600 ring-8 ring-amber-50 shadow-inner">
-              <AlertTriangle className="h-10 w-10" />
+            <div
+              className={`flex h-20 w-20 items-center justify-center rounded-full ring-8 shadow-inner ${
+                pending
+                  ? "bg-gradient-to-br from-emerald-100 to-teal-100 text-emerald-600 ring-emerald-50"
+                  : "bg-gradient-to-br from-amber-100 to-rose-100 text-amber-600 ring-amber-50"
+              }`}
+            >
+              {pending ? <CheckCircle2 className="h-10 w-10" /> : <AlertTriangle className="h-10 w-10" />}
             </div>
 
             <div className="space-y-2.5">
               <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-                Account Currently Inactive
+                {pending ? "Registration Received!" : "Account Currently Inactive"}
               </h1>
-              <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-medium">
-                Your account is currently not active — it may be{" "}
-                <span className="font-bold text-slate-900">awaiting approval</span> or its{" "}
-                <span className="font-bold text-slate-900">access period has ended</span>, so{" "}
-                <span className="font-bold text-slate-900">{title}</span> is temporarily unavailable.
-              </p>
+              {pending ? (
+                <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-medium">
+                  Your Google account has been registered and is now{" "}
+                  <span className="font-bold text-slate-900">awaiting administrator approval</span>.
+                  Once activated, you will be able to access both Game Mode and Practice Mode.
+                </p>
+              ) : (
+                <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-medium">
+                  Your account is currently not active — it may be{" "}
+                  <span className="font-bold text-slate-900">awaiting approval</span> or its{" "}
+                  <span className="font-bold text-slate-900">access period has ended</span>, so{" "}
+                  <span className="font-bold text-slate-900">{title}</span> is temporarily unavailable.
+                </p>
+              )}
             </div>
 
-            <div className="w-full rounded-2xl border-2 border-amber-200/80 bg-gradient-to-br from-amber-50/95 to-orange-50/75 p-5 sm:p-6 space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
-                Need help? Contact us
+            <div
+              className={`w-full rounded-2xl border-2 p-5 sm:p-6 space-y-4 ${
+                pending
+                  ? "border-emerald-200/80 bg-gradient-to-br from-emerald-50/95 to-teal-50/75"
+                  : "border-amber-200/80 bg-gradient-to-br from-amber-50/95 to-orange-50/75"
+              }`}
+            >
+              <p
+                className={`text-xs font-extrabold uppercase tracking-wider ${
+                  pending ? "text-emerald-800" : "text-amber-800"
+                }`}
+              >
+                {pending ? "Need activation or help? Contact us" : "Need help? Contact us"}
               </p>
               <p className="text-base text-slate-800 leading-relaxed">
-                For any issues or to reactivate your account, please contact the administrator by email or via our Facebook page:
+                {pending
+                  ? "Please reach out to the administrator by email or via our Facebook page:"
+                  : "For any issues or to reactivate your account, please contact the administrator by email or via our Facebook page:"}
               </p>
               <div className="flex flex-col gap-3 pt-1">
                 <a
