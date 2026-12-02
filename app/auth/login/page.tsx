@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Mail, ExternalLink, AlertTriangle } from "lucide-react"
 import { DodoIcon } from "@/components/ui/dodo-icon"
 
 export const dynamic = 'force-dynamic'
@@ -93,6 +93,70 @@ export default function LoginPage() {
           </Button>
         </Link>
 
+        {isAccountDisabled ? (
+          <Card className="kid-card border-red-300/70 bg-white/95 backdrop-blur-sm">
+            <CardContent className="p-6 sm:p-8 text-center flex flex-col items-center gap-4">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-100 text-red-600 shadow-inner">
+                <AlertTriangle className="h-8 w-8" />
+              </div>
+              <div className="space-y-2">
+                <h1 className="text-2xl font-extrabold kid-heading text-slate-900">Account Not Active</h1>
+                <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                  ⚠️ {DISABLED_MESSAGE}
+                </p>
+              </div>
+              <div className="w-full rounded-2xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-900 leading-relaxed">
+                For any issues, please contact the administrator at{" "}
+                <a
+                  href={`mailto:${ADMIN_CONTACT_EMAIL}`}
+                  className="font-bold underline break-all hover:text-red-700"
+                >
+                  {ADMIN_CONTACT_EMAIL}
+                </a>{" "}
+                or contact us via our{" "}
+                <a
+                  href={ADMIN_FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold underline hover:text-red-700"
+                >
+                  Facebook page
+                </a>.
+              </div>
+              <div className="flex flex-col gap-2.5 w-full pt-1">
+                <a
+                  href={`mailto:${ADMIN_CONTACT_EMAIL}`}
+                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary to-blue-600 px-5 py-3 text-sm sm:text-base font-bold text-white shadow-md hover:opacity-95"
+                >
+                  <Mail className="h-4 w-4 shrink-0" />
+                  Email Administrator
+                </a>
+                <a
+                  href={ADMIN_FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm sm:text-base font-bold text-white shadow-md hover:opacity-95"
+                >
+                  <ExternalLink className="h-4 w-4 shrink-0" />
+                  Contact via Facebook Page
+                </a>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full mt-1"
+                  onClick={() => {
+                    setIsAccountDisabled(false)
+                    setError(null)
+                    setPassword("")
+                    if (urlError) router.replace("/auth/login")
+                  }}
+                >
+                  ← Try a Different Account
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
         <Card className="kid-card border-primary/30 bg-white/90 backdrop-blur-sm">
           <CardHeader className="text-center">
             <div className="flex justify-center mb-2 animate-bounce-gentle">
@@ -190,21 +254,9 @@ export default function LoginPage() {
                   </p>
                 )}
                 {error && (
-                  <div className="text-sm text-red-700 bg-red-50 rounded-lg p-3 border border-red-200 space-y-1.5">
-                    <p>⚠️ {error}</p>
-                    {isAccountDisabled && (
-                      <p className="text-xs text-red-800 leading-relaxed">
-                        For any issues, please contact the administrator at{" "}
-                        <a href={`mailto:${ADMIN_CONTACT_EMAIL}`} className="font-semibold underline">
-                          {ADMIN_CONTACT_EMAIL}
-                        </a>{" "}
-                        or contact us via our{" "}
-                        <a href={ADMIN_FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
-                          Facebook page
-                        </a>.
-                      </p>
-                    )}
-                  </div>
+                  <p className="text-sm text-red-700 bg-red-50 rounded-lg p-3 border border-red-200">
+                    ⚠️ {error}
+                  </p>
                 )}
                 <Button type="submit" className="kid-btn w-full bg-gradient-to-r from-primary to-blue-600 text-white py-3 text-lg" disabled={isLoading}>
                   {isLoading ? "Logging in... ⏳" : "🚀 Login"}
@@ -219,6 +271,7 @@ export default function LoginPage() {
             </form>
           </CardContent>
         </Card>
+        )}
       </div>
     </div>
   )
