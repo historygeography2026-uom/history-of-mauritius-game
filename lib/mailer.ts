@@ -111,3 +111,18 @@ export async function sendOtpEmail(to: string, name: string, code: string, minut
     </div>`
   await sendMail(to, subject, html, text)
 }
+
+export async function sendPasswordResetOtpEmail(to: string, name: string, code: string, minutesValid: number) {
+  const safeName = escapeHtml(name || "there")
+  const subject = `${code} is your Mauritius Learning Hub password reset code`
+  const text = `Hello ${name || "there"},\n\nYour password reset code is: ${code}\n\nType this 6-digit code back on the website to choose a new password. It expires in ${minutesValid} minutes.\n\nIf you did not ask to reset your password, you can safely ignore this e-mail.`
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#ffffff">
+      <h2 style="color:#0f172a;margin-top:0;font-size:22px">🔑 Reset Your Password</h2>
+      <p style="color:#334155;font-size:15px">Hello ${safeName},</p>
+      <p style="color:#334155;font-size:15px">Type this 6-digit code back on the Mauritius Learning Hub website to pick a new password:</p>
+      <p style="font-size:36px;font-weight:bold;letter-spacing:10px;text-align:center;background:#fffbeb;border:2px solid #fde68a;padding:18px;border-radius:12px;color:#92400e;margin:20px 0">${code}</p>
+      <p style="color:#64748b;font-size:13px;line-height:1.5">This code works for <strong>${minutesValid} minutes</strong>. If you did not ask for a new password, you can safely ignore this e-mail — your current password will stay the same.</p>
+    </div>`
+  await sendMail(to, subject, html, text)
+}

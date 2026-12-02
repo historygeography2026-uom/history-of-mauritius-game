@@ -27,6 +27,7 @@ export default function LoginPage() {
   const searchParams = useSearchParams()
   const urlError = searchParams.get("error")
   const registered = searchParams.get("registered")
+  const passwordReset = searchParams.get("reset")
   const [isAccountDisabled, setIsAccountDisabled] = useState(urlError === "AccountDisabled")
   const [showPendingApproval, setShowPendingApproval] = useState(registered === "pending" && urlError !== "AccountDisabled")
   const [error, setError] = useState<string | null>(
@@ -307,6 +308,11 @@ export default function LoginPage() {
                       </a>.
                     </p>
                   </div>
+                )}
+                {passwordReset === "1" && !error && (
+                  <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg p-2.5 border border-emerald-200 font-medium">
+                    ✅ Your password has been updated! Log in with your new password.
+                  </p>
                 )}
                 {registered === "1" && !error && (
                   <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg p-2 border border-emerald-200">
