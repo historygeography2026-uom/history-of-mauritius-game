@@ -16,6 +16,7 @@ interface AdminUser {
   id: number
   name: string | null
   email: string
+  is_admin?: boolean
   has_password: boolean
   providers: string[]
   grade: number | null
@@ -181,7 +182,10 @@ export default function ResetPasswordPage() {
   const handleToggleActive = (user: AdminUser) => {
     const currentlyActive = isUserEffectivelyActive(user)
     const next = !currentlyActive
-    if (!next && !confirm(`Disable "${user.email}" immediately? They will lose access right away until re-enabled.`)) return
+    const confirmText = user.is_admin
+      ? `Disable student access for "${user.email}"? (Admin login will still remain active.)`
+      : `Disable "${user.email}" immediately? They will lose access right away until re-enabled.`
+    if (!next && !confirm(confirmText)) return
     patchUser(
       user,
       { is_active: next },
@@ -848,8 +852,13 @@ export default function ResetPasswordPage() {
                             <div key={user.id} className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col gap-3">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-slate-900 truncate">
-                                    {user.name?.trim() || <span className="text-slate-400 italic">Unnamed</span>}
+                                  <div className="font-semibold text-slate-900 truncate flex items-center gap-1.5">
+                                    <span className="truncate">{user.name?.trim() || <span className="text-slate-400 italic">Unnamed</span>}</span>
+                                    {user.is_admin && (
+                                      <span className="shrink-0 rounded-full bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                                        🛡️ Admin
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="text-sm text-slate-500 break-all">{user.email}</div>
                                 </div>
@@ -939,7 +948,14 @@ export default function ResetPasswordPage() {
                               return (
                                 <TableRow key={user.id} className="hover:bg-slate-50/70">
                                   <TableCell className="font-medium text-slate-900">
-                                    {user.name?.trim() || <span className="text-slate-400 italic">Unnamed</span>}
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span>{user.name?.trim() || <span className="text-slate-400 italic">Unnamed</span>}</span>
+                                      {user.is_admin && (
+                                        <span className="rounded-full bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                                          🛡️ Admin
+                                        </span>
+                                      )}
+                                    </div>
                                   </TableCell>
                                   <TableCell className="text-slate-700">{user.email}</TableCell>
                                   <TableCell>

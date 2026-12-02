@@ -1,6 +1,6 @@
 import { pool } from "@/lib/db"
 import { hashPassword } from "@/lib/auth-utils"
-import { verifyAdminToken } from "@/lib/admin-auth"
+import { isAdminEmail, verifyAdminToken } from "@/lib/admin-auth"
 import { ensureSchema, parseGrade } from "@/lib/schema"
 import {
   getDefaultActiveUntil,
@@ -114,6 +114,7 @@ export async function GET(request: NextRequest) {
 
     const rows = usersResult.rows.map((u) => ({
       ...u,
+      is_admin: isAdminEmail(u.email),
       providers: providersMap.get(Number(u.id)) ?? [],
       // Priority: game activity > session expiry approximation > last users.updated_at (set on sign-in)
       last_seen: activityMap.get(Number(u.id)) ?? u.updated_at ?? null,

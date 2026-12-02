@@ -3,6 +3,30 @@ import { NextResponse } from "next/server"
 
 export const ADMIN_SESSION_COOKIE = "admin-session"
 
+/**
+ * Returns the lowercase set of all configured admin email addresses
+ * (ADMIN_GOOGLE_EMAILS, ADMIN_EMAIL_1, ADMIN_EMAIL_2).
+ */
+export function getConfiguredAdminEmails(): Set<string> {
+  const emails = new Set<string>()
+  const addList = (raw?: string) => {
+    if (!raw) return
+    for (const item of raw.split(",")) {
+      const normalized = item.trim().toLowerCase()
+      if (normalized) emails.add(normalized)
+    }
+  }
+  addList(process.env.ADMIN_GOOGLE_EMAILS)
+  addList(process.env.ADMIN_EMAIL_1)
+  addList(process.env.ADMIN_EMAIL_2)
+  return emails
+}
+
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false
+  return getConfiguredAdminEmails().has(email.trim().toLowerCase())
+}
+
 type AdminSessionPayload = {
   username: string
   exp?: number

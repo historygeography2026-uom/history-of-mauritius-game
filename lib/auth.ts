@@ -11,6 +11,7 @@ import {
   getDefaultActiveUntil,
   isAccountEffectivelyActive,
 } from "./account-access"
+import { isAdminEmail } from "./admin-auth"
 
 /** Error code returned to the login page when an account is disabled / awaiting approval. */
 export const ACCOUNT_DISABLED_ERROR = "AccountDisabled"
@@ -259,8 +260,13 @@ export const authOptions: NextAuthOptions = {
   // Callbacks for session enrichment
   callbacks: {
     async signIn({ user, account }: any) {
-      // Block Google sign-in for accounts that are disabled or whose access date has expired
+      // Block Google sign-in for student accounts that are disabled or whose access date has expired.
+      // Always allow configured Admin emails through OAuth so /admin/google-auth can never deadlock
+      // even if that admin's student record is disabled or expired (student pages still check token.disabled).
       if (account?.provider && account.provider !== "credentials" && user?.email) {
+        if (isAdminEmail(user.email)) {
+          return true
+        }
         try {
           await ensureSchema()
           const r = await pool.query(
