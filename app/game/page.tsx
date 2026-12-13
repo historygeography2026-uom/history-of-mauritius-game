@@ -66,6 +66,7 @@ const GamePage = () => {
   const [showLevelCompleteConfetti, setShowLevelCompleteConfetti] = useState(false)
   const [levelUnlocked, setLevelUnlocked] = useState(true) // Track if level is unlocked
   const [unlockError, setUnlockError] = useState<string | null>(null) // Error msg if level locked
+  const [requiredLevel, setRequiredLevel] = useState<number | null>(null) // Highest unlocked level to complete next
   const { playLevelComplete, playStar, setMuted } = useGameSounds()
   const { recordQuestionAnswered, recordLevelCompleted, recordGameStarted } = useAchievements()
 
@@ -165,12 +166,13 @@ const GamePage = () => {
   // Validate that the requested level is actually unlocked
   useEffect(() => {
     const validateLevelUnlock = async () => {
-      const levelNum = parseInt(level)
+      const levelNum = parseInt(level, 10)
       
-      // Level 1 is always unlocked
-      if (levelNum === 1) {
+      // Level 1 (or non-numeric fallback) is always unlocked
+      if (!Number.isFinite(levelNum) || levelNum <= 1) {
         setLevelUnlocked(true)
         setUnlockError(null)
+        setRequiredLevel(null)
         return
       }
 
@@ -206,9 +208,23 @@ const GamePage = () => {
       if (prevLevelCompleted) {
         setLevelUnlocked(true)
         setUnlockError(null)
+        setRequiredLevel(null)
       } else {
+        // Find the earliest incomplete prerequisite level (so clicking Level 3 before Level 1 jumps straight to Level 1)
+        let targetLevel = 1
+        for (let l = 1; l < levelNum; l++) {
+          if (!progress[l]?.completed) {
+            targetLevel = l
+            break
+          }
+        }
         setLevelUnlocked(false)
-        setUnlockError(`Complete Level ${previousLevel} first to unlock Level ${levelNum}`)
+        setRequiredLevel(targetLevel)
+        setUnlockError(
+          targetLevel === previousLevel
+            ? `Complete Level ${previousLevel} first to unlock Level ${levelNum}`
+            : `Complete Level ${targetLevel} first to unlock Level ${levelNum}`
+        )
       }
     }
 
@@ -296,7 +312,7 @@ const GamePage = () => {
   // Initialize level timer and start countdown when questions are loaded
   // PERF FIX: Disable timer during rapid navigation to prevent state updates
   useEffect(() => {
-    if (!isMountedRef.current || isUnmountingRef.current || !mixedQuestions.length || allCompleted || levelTimedOut) return
+    if (!isMountedRef.current || isUnmountingRef.current || !mixedQuestions.length || allCompleted || levelTimedOut || !levelUnlocked) return
     
     // Calculate total time for level: sum of all question timers, or default timer per question
     const totalTime = mixedQuestions.reduce((sum, q) => sum + (q.timer || GAME_CONFIG.DEFAULT_QUESTION_TIMER), 0)
@@ -344,7 +360,7 @@ const GamePage = () => {
       timerIntervalRef.current = null
       pendingIntervalsRef.current = pendingIntervalsRef.current.filter((t) => t !== timer)
     }
-  }, [mixedQuestions, allCompleted, levelTimedOut])
+  }, [mixedQuestions, allCompleted, levelTimedOut, levelUnlocked])
 
   // Handle level timeout - show timeout screen then end exercise
   useEffect(() => {
@@ -652,18 +668,30 @@ const GamePage = () => {
   }
 
   if (!levelUnlocked && unlockError) {
+    const goToLevel = requiredLevel ?? Math.max(1, (parseInt(level, 10) || 2) - 1)
     return (
       <div className="flex items-center justify-center min-h-screen bg-transparent p-4">
-        <Card className="kid-card p-8 text-center border-orange-500 max-w-md bg-gradient-to-br from-orange-50 to-yellow-50">
+        <Card className="kid-card p-8 text-center border-orange-500 max-w-md w-full bg-gradient-to-br from-orange-50 to-yellow-50">
           <div className="text-7xl mb-4 animate-bounce-gentle">🔒</div>
           <h2 className="text-3xl font-bold text-orange-600 mb-4 kid-heading">Level Locked!</h2>
           <p className="text-lg text-gray-700 mb-6">{unlockError}</p>
-          <Button 
-            onClick={() => router.push("/")} 
-            className="kid-btn w-full bg-gradient-to-r from-primary to-secondary text-white py-4 text-lg"
-          >
-            ← Back to Home
-          </Button>
+          <div className="flex flex-col gap-3">
+            <Button
+              onClick={() => router.push("/")}
+              className="kid-btn w-full bg-gradient-to-r from-primary to-secondary text-white py-4 text-lg"
+            >
+              ← Back to Home
+            </Button>
+            <Button
+              onClick={() => {
+                const params = new URLSearchParams({ subject, level: String(goToLevel) })
+                window.location.href = `/game?${params.toString()}`
+              }}
+              className="kid-btn w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white py-4 text-lg font-bold shadow-md"
+            >
+              ▶ Play Level {goToLevel}
+            </Button>
+          </div>
         </Card>
       </div>
     )
