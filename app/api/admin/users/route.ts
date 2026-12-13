@@ -143,6 +143,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 })
     }
 
+    const rawGrade = "grade" in body ? body.grade : null
+    const parsedGrade = rawGrade === null || rawGrade === "" ? null : parseGrade(rawGrade)
+    if (rawGrade !== null && rawGrade !== "" && parsedGrade === null) {
+      return NextResponse.json(
+        { error: "Grade must be 4, 5 or 6" },
+        { status: 400 }
+      )
+    }
+
     // active_until: omitted => default 31 Dec of current year; null/"" => No expiry; otherwise YYYY-MM-DD
     let activeUntil: string | null = getDefaultActiveUntil()
     if ("active_until" in body) {
@@ -172,7 +181,7 @@ export async function POST(request: NextRequest) {
       `INSERT INTO users (name, email, password_hash, grade, is_active, active_until, created_at, updated_at)
        VALUES ($1, $2, $3, $4, TRUE, $5::date, NOW(), NOW())
        RETURNING id, name, email, grade, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, created_at, updated_at`,
-      [name?.trim() || null, normalizedEmail, passwordHash, parseGrade(grade), activeUntil]
+      [name?.trim() || null, normalizedEmail, passwordHash, parsedGrade, activeUntil]
     )
 
     return NextResponse.json(result.rows[0], { status: 201 })
@@ -316,7 +325,10 @@ export async function PATCH(request: NextRequest) {
       await ensureSchema()
       const grade = body.grade === null || body.grade === "" ? null : parseGrade(body.grade)
       if (body.grade !== null && body.grade !== "" && grade === null) {
-        return NextResponse.json({ error: "Grade must be 4, 5 or 6" }, { status: 400 })
+        return NextResponse.json(
+          { error: "Grade must be 4, 5 or 6" },
+          { status: 400 }
+        )
       }
       const r = await pool.query(
         "UPDATE users SET grade = $1 WHERE id = $2 RETURNING id, email, name, grade",

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { ArrowLeft, Plus, Trash2, RefreshCw, UserPlus, Search, ArrowUp, ArrowDown, ChevronsUpDown, Download, ChevronLeft, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { GRADE_OPTIONS, formatGradeLabel, parseGrade } from "@/lib/grades"
 
 interface AdminUser {
   id: number
@@ -207,16 +208,16 @@ export default function ResetPasswordPage() {
 
   const GradeSelect = ({ user }: { user: AdminUser }) => (
     <select
-      value={user.grade ?? ""}
+      value={parseGrade(user.grade) ?? ""}
       disabled={savingUserId === user.id}
       onChange={(e) => handleGradeChange(user, e.target.value)}
       className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
       aria-label={`Grade for ${user.email}`}
     >
       <option value="">—</option>
-      <option value="4">Grade 4</option>
-      <option value="5">Grade 5</option>
-      <option value="6">Grade 6</option>
+      {GRADE_OPTIONS.map((opt) => (
+        <option key={opt.value} value={opt.value}>{opt.label}</option>
+      ))}
     </select>
   )
 
@@ -517,8 +518,9 @@ export default function ResetPasswordPage() {
   const q = searchQuery.trim().toLowerCase()
   let filtered = users.filter((u) => {
     if (q && !u.email.toLowerCase().includes(q) && !(u.name ?? "").toLowerCase().includes(q)) return false
-    if (gradeFilter === "none" && u.grade != null) return false
-    if (gradeFilter !== "all" && gradeFilter !== "none" && String(u.grade) !== gradeFilter) return false
+    const g = parseGrade(u.grade)
+    if (gradeFilter === "none" && g !== null) return false
+    if (gradeFilter !== "all" && gradeFilter !== "none" && String(g) !== gradeFilter) return false
     if (statusFilter === "active" && !isUserEffectivelyActive(u)) return false
     if (statusFilter === "disabled" && u.is_active) return false
     if (statusFilter === "expired" && !(u.is_active && isUserExpired(u))) return false
@@ -534,8 +536,8 @@ export default function ResetPasswordPage() {
         valA = a.providers.join(",")
         valB = b.providers.join(",")
       } else if (sortColumn === "grade") {
-        valA = a.grade ?? 0
-        valB = b.grade ?? 0
+        valA = parseGrade(a.grade) ?? 0
+        valB = parseGrade(b.grade) ?? 0
       } else if (sortColumn === "active_until") {
         valA = a.active_until || "9999-12-31"
         valB = b.active_until || "9999-12-31"
@@ -564,7 +566,7 @@ export default function ResetPasswordPage() {
     const rows = filtered.map(u => [
       `"${(u.name || "").replace(/"/g, '""')}"`,
       `"${(u.email || "").replace(/"/g, '""')}"`,
-      u.grade ? `Grade ${u.grade}` : "",
+      formatGradeLabel(u.grade),
       isUserEffectivelyActive(u) ? "Active" : u.is_active && isUserExpired(u) ? "Expired" : "Disabled",
       u.active_until || "No expiry",
       `"${formatDateTime(u.created_at)}"`,
@@ -653,9 +655,9 @@ export default function ResetPasswordPage() {
                     aria-label="Filter by grade"
                   >
                     <option value="all">All grades</option>
-                    <option value="4">Grade 4</option>
-                    <option value="5">Grade 5</option>
-                    <option value="6">Grade 6</option>
+                    {GRADE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                     <option value="none">No grade</option>
                   </select>
                   <select
@@ -703,9 +705,9 @@ export default function ResetPasswordPage() {
                         className="h-9 rounded-md border border-input bg-white px-2 text-sm"
                       >
                         <option value="">—</option>
-                        <option value="4">Grade 4</option>
-                        <option value="5">Grade 5</option>
-                        <option value="6">Grade 6</option>
+                        {GRADE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
                       </select>
                     </div>
                     <div className="flex flex-col gap-1">

@@ -13,6 +13,7 @@ import {
   Star,
 } from "lucide-react"
 import { PracticeProgressSummary, UnitProgressSection } from "./PracticeProgressBanner"
+import { parseGrade } from "@/lib/grades"
 import type { UnitProgress } from "@/lib/practice-progress-types"
 
 import {
@@ -300,14 +301,15 @@ export default function PracticeUnitSelector({
   units: PracticeUnit[]
   onStart: (unitId: number) => void
   progressMap?: Record<number, UnitProgress>
-  defaultGrade?: number | null
+  defaultGrade?: string | number | null
 }) {
-  const [filter, setFilter] = useState<"g5" | "g6">(defaultGrade === 5 ? "g5" : "g6")
+  const defaultStudentGrade = parseGrade(defaultGrade)
+  const [filter, setFilter] = useState<"g5" | "g6">(defaultStudentGrade === 5 ? "g5" : "g6")
 
   useEffect(() => {
-    if (defaultGrade === 5) setFilter("g5")
-    else if (defaultGrade === 6) setFilter("g6")
-  }, [defaultGrade])
+    if (defaultStudentGrade === 5) setFilter("g5")
+    else if (defaultStudentGrade === 6) setFilter("g6")
+  }, [defaultStudentGrade])
 
   const readyCount = useMemo(
     () => (units || []).filter((u) => Number(u.question_count) > 0).length,

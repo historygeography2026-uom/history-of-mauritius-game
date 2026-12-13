@@ -30,6 +30,7 @@ interface Props {}
 export default function GameAnalyticsDashboard({}: Props) {
   const [stats, setStats] = useState<DailyGameStat[]>([])
   const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | 'all'>('7d')
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 10
@@ -48,13 +49,22 @@ export default function GameAnalyticsDashboard({}: Props) {
   const fetchStats = useCallback(async () => {
     try {
       setLoading(true)
-      const res = await fetch(`/api/admin/stats/game?view=timeline&range=${timeRange}`)
-      if (res.ok) {
+      setFetchError(null)
+      const res = await fetch(`/api/admin/stats/game?view=timeline&range=${timeRange}`, {
+        credentials: "include",
+      })
+      if (res.status === 401) {
+        setFetchError("Your admin session has expired. Please refresh the page and sign in again.")
+        setStats([])
+      } else if (res.ok) {
         const data = await res.json()
         setStats(Array.isArray(data) ? data : [])
+      } else {
+        setFetchError("Failed to load game analytics.")
       }
     } catch (e) {
       console.error("Failed to fetch game stats:", e)
+      setFetchError("Failed to load game analytics.")
     } finally {
       setLoading(false)
     }
@@ -69,6 +79,14 @@ export default function GameAnalyticsDashboard({}: Props) {
     return (
       <div className="flex items-center justify-center py-20">
         <p className="text-lg text-gray-500 font-medium">Loading game analytics... 🎮</p>
+      </div>
+    )
+  }
+
+  if (fetchError) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-sm font-medium text-red-700">
+        {fetchError}
       </div>
     )
   }

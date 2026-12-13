@@ -2,7 +2,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
-import { AlertTriangle, ChevronDown, ChevronUp, Download, Eye, Search, X, Users, BarChart3, BookOpen, Gamepad2 } from "lucide-react"
+import { ClipboardList, ChevronDown, ChevronUp, Download, Eye, Search, X, Users, BarChart3, BookOpen, Gamepad2 } from "lucide-react"
 
 type Source = "practice" | "game"
 
@@ -319,7 +319,7 @@ export default function WrongAnswersDashboard() {
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-              <AlertTriangle className="h-6 w-6 text-red-500" />
+              <ClipboardList className="h-6 w-6 text-slate-700" />
               Wrong Answers Tracker
             </h1>
             <p className="mt-1 text-sm text-gray-500">
@@ -363,7 +363,7 @@ export default function WrongAnswersDashboard() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-xl border border-red-100 p-4 shadow-sm">
             <div className="flex items-center gap-2 text-red-600 mb-1">
-              <AlertTriangle className="h-4 w-4" />
+              <ClipboardList className="h-4 w-4" />
               <span className="text-xs font-semibold uppercase tracking-wider">Total Wrong Answers</span>
             </div>
             <p className="text-3xl font-black text-red-700">{summary.totalWrong.toLocaleString()}</p>
@@ -528,7 +528,7 @@ export default function WrongAnswersDashboard() {
             </div>
           ) : filteredData.length === 0 ? (
             <div className="text-center py-16">
-              <AlertTriangle className="h-10 w-10 text-gray-300 mx-auto mb-3" />
+              <ClipboardList className="h-10 w-10 text-gray-300 mx-auto mb-3" />
               <p className="text-sm text-gray-500 font-medium">No wrong answers found for the selected filters.</p>
               <p className="text-xs text-gray-400 mt-1">Try broadening your filters or changing the date range.</p>
             </div>

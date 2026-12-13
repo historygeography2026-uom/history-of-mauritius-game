@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { pool } from "@/lib/db"
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit"
-import { ensureSchema } from "@/lib/schema"
+import { ensureSchema, parseGrade } from "@/lib/schema"
 import { otpMatches, OTP_MAX_ATTEMPTS } from "@/lib/otp"
 import { newUsersRequireApproval } from "@/lib/app-settings"
 import { getDefaultActiveUntil } from "@/lib/account-access"
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
        VALUES ($1, $2, $3, $4, $5, $6::date, NOW(), NOW(), NOW())
        ON CONFLICT (email) DO NOTHING
        RETURNING id, email, name, grade, is_active, TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until`,
-      [email, payload.name, payload.password_hash, payload.grade ?? null, isActive, activeUntil]
+      [email, payload.name, payload.password_hash, parseGrade(payload.grade), isActive, activeUntil]
     )
 
     await pool.query("DELETE FROM email_otps WHERE email = $1", [email])

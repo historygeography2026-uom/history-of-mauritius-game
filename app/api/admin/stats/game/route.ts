@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server'
 import { query } from '@/lib/db'
+import { verifyAdminToken } from '@/lib/admin-auth'
 
 export async function GET(request: Request) {
+  const authError = verifyAdminToken(request)
+  if (authError) return authError
+
   try {
     const { searchParams } = new URL(request.url)
     const range = searchParams.get('range') || 'all' // '7d', '30d', 'all'

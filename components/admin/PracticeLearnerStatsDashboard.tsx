@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { AlertTriangle, TrendingUp, Trophy, Users } from "lucide-react"
+import { GRADE_OPTIONS, formatGradeLabel, parseGrade } from "@/lib/grades"
 
 interface LearnerRow {
   id: number
@@ -220,9 +221,9 @@ export default function PracticeLearnerStatsDashboard({}: Props) {
               className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700"
             >
               <option value="all">All Grades</option>
-              <option value="4">Grade 4</option>
-              <option value="5">Grade 5</option>
-              <option value="6">Grade 6</option>
+              {GRADE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
               <option value="none">No Grade</option>
             </select>
           </div>
@@ -239,14 +240,15 @@ export default function PracticeLearnerStatsDashboard({}: Props) {
             <tbody className="divide-y divide-gray-100">
               {learners
                 .filter((l) => {
+                  const g = parseGrade(l.grade)
                   if (gradeFilter === "all") return true
-                  if (gradeFilter === "none") return l.grade == null
-                  return String(l.grade) === gradeFilter
+                  if (gradeFilter === "none") return g === null
+                  return String(g) === gradeFilter
                 })
                 .map((l) => (
                 <tr key={l.id} className="hover:bg-gray-50">
                   <td className="px-5 py-3 font-medium text-gray-900">{l.name}</td>
-                  <td className="px-5 py-3 text-gray-600">{l.grade ? `Grade ${l.grade}` : "—"}</td>
+                  <td className="px-5 py-3 text-gray-600">{formatGradeLabel(l.grade, "—")}</td>
                   <td className="px-5 py-3 text-gray-600">{l.units_attempted}</td>
                   <td className="px-5 py-3">
                     <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ${accuracyBadge(Number(l.accuracy_pct) || 0)}`}>

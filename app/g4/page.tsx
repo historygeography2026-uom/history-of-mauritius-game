@@ -15,7 +15,7 @@ interface PracticeUnit {
   question_count: number
 }
 
-// Fallback units in case of initial server cold start
+// Fallback units in case of initial server cold start (History & Geography only; Science lives at /gs4)
 const DEFAULT_FALLBACK_UNITS: PracticeUnit[] = [
   { id: 12, unit_no: 11, unit_name: "Grade 4 Unit 1", question_count: 0 },
   { id: 13, unit_no: 12, unit_name: "Grade 4 Unit 2", question_count: 0 },
@@ -23,14 +23,6 @@ const DEFAULT_FALLBACK_UNITS: PracticeUnit[] = [
   { id: 15, unit_no: 14, unit_name: "Grade 4 Unit 4", question_count: 0 },
   { id: 16, unit_no: 15, unit_name: "Grade 4 Unit 5", question_count: 0 },
   { id: 17, unit_no: 16, unit_name: "Grade 4 Unit 6", question_count: 0 },
-  { id: 18, unit_no: 17, unit_name: "Grade 4 Science Unit 1", question_count: 0 },
-  { id: 19, unit_no: 18, unit_name: "Grade 4 Science Unit 2", question_count: 0 },
-  { id: 20, unit_no: 19, unit_name: "Grade 4 Science Unit 3", question_count: 0 },
-  { id: 21, unit_no: 20, unit_name: "Grade 4 Science Unit 4", question_count: 0 },
-  { id: 22, unit_no: 21, unit_name: "Grade 4 Science Unit 5", question_count: 0 },
-  { id: 23, unit_no: 22, unit_name: "Grade 4 Science Unit 6", question_count: 0 },
-  { id: 24, unit_no: 23, unit_name: "Grade 4 Science Unit 7", question_count: 0 },
-  { id: 25, unit_no: 24, unit_name: "Grade 4 Science Unit 8", question_count: 0 },
 ]
 
 export default function G4PracticePage() {
@@ -54,8 +46,9 @@ export default function G4PracticePage() {
         ])
         if (unitsRes.ok && isMounted) {
           const data = await unitsRes.json()
-          if (Array.isArray(data) && data.length > 0) setUnits(data)
-          else if (data.units && data.units.length > 0) setUnits(data.units)
+          const raw: PracticeUnit[] = Array.isArray(data) ? data : data.units || []
+          const hgOnly = raw.filter((u) => Number(u.unit_no) >= 11 && Number(u.unit_no) <= 16)
+          if (hgOnly.length > 0) setUnits(hgOnly)
         }
         if (progressRes.ok && isMounted) {
           const pData = await progressRes.json()
@@ -143,7 +136,7 @@ export default function G4PracticePage() {
           </div>
         </div>
       )}
-      <G4UnitSelector units={units} onStart={handleStart} progressMap={progressMap} />
+      <G4UnitSelector subject="hg" units={units} onStart={handleStart} progressMap={progressMap} />
     </>
   )
 }

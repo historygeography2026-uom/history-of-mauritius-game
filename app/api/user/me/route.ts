@@ -182,7 +182,10 @@ export async function PATCH(request: Request) {
     if ("grade" in body) {
       const parsed = parseGrade(body.grade)
       if (!parsed) {
-        return NextResponse.json({ error: "Please select Grade 4, 5, or 6" }, { status: 400 })
+        return NextResponse.json(
+          { error: "Please select Grade 4, 5, or 6" },
+          { status: 400 }
+        )
       }
       params.push(parsed)
       updates.push(`grade = $${params.length}`)

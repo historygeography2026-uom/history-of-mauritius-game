@@ -145,6 +145,16 @@ export async function GET(request: Request) {
       `  expires_at TIMESTAMP WITH TIME ZONE NOT NULL,\n` +
       `  last_sent_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),\n` +
       `  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()\n` +
+      `);\n`
+    )
+    chunks.push(
+      `CREATE TABLE IF NOT EXISTS password_reset_otps (\n` +
+      `  email VARCHAR(255) PRIMARY KEY,\n` +
+      `  code_hash TEXT NOT NULL,\n` +
+      `  attempts INT NOT NULL DEFAULT 0,\n` +
+      `  expires_at TIMESTAMP WITH TIME ZONE NOT NULL,\n` +
+      `  last_sent_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),\n` +
+      `  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()\n` +
       `);\n\n`
     )
 

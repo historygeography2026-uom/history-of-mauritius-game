@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { getCachedAccountStatus, isAccountEffectivelyActive } from "@/lib/account-access"
 import { isAdminEmail } from "@/lib/admin-auth"
+import { parseGrade } from "@/lib/grades"
 
 export interface ActiveStudent {
   id: number
@@ -31,5 +32,5 @@ export async function getActiveStudent(): Promise<ActiveStudent | null> {
     }
   }
 
-  return { id, grade: user.grade ?? null, name: user.name ?? null, email: user.email ?? null }
+  return { id, grade: parseGrade(user.grade), name: user.name ?? null, email: user.email ?? null }
 }

@@ -11,17 +11,14 @@ import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Info } from "lucide-react"
+import { GRADE_OPTIONS } from "@/lib/grades"
 
 export const dynamic = 'force-dynamic'
 
 const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
 const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
 
-const GRADES = [
-  { value: "4", label: "Grade 4" },
-  { value: "5", label: "Grade 5" },
-  { value: "6", label: "Grade 6" },
-]
+const GRADES = GRADE_OPTIONS
 
 export default function SignUpPage() {
   const [step, setStep] = useState<"details" | "verify">("details")

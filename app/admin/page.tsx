@@ -1437,7 +1437,7 @@ ${errorMessages}
             { id: "practice", label: "Practice Questions", icon: "📚" },
             { id: "stats_game", label: "Game Stats", icon: "🎮" },
             { id: "stats_practice", label: "Practice Stats", icon: "📊" },
-            { id: "wrong_answers", label: "Wrong Answers", icon: "⚠️" },
+            { id: "wrong_answers", label: "Wrong Answers", icon: "🔍" },
             { id: "test_paper", label: "Test Papers", icon: "📄" },
           ]}
           activeTab={activeAdminTab}

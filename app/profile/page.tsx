@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
 import { getMasteryMilestone, type UnitProgress } from "@/lib/practice-progress-types"
+import { GRADE_OPTIONS, formatGradeLabel, parseGrade } from "@/lib/grades"
 
 interface ProfilePayload {
   profile: {
@@ -113,9 +114,10 @@ function ProfileContent() {
         if (!mounted) return
         setData(payload)
         setEditName(payload.profile.name || "")
-        setEditGrade(payload.profile.grade ? String(payload.profile.grade) : "")
-        if (payload.profile.grade === 4 || payload.profile.grade === 5 || payload.profile.grade === 6) {
-          setPracticeTab(String(payload.profile.grade) as "4" | "5" | "6")
+        const studentGrade = parseGrade(payload.profile.grade)
+        setEditGrade(studentGrade ? String(studentGrade) : "")
+        if (studentGrade) {
+          setPracticeTab(String(studentGrade) as "4" | "5" | "6")
         }
         if (isWelcome || !payload.profile.grade) {
           setEditing(true)
@@ -130,7 +132,8 @@ function ProfileContent() {
 
   const visiblePracticeUnits = useMemo(() => {
     const all = data?.practice.units || []
-    if (practiceTab === "4") return all.filter((u) => u.unit_no >= 11 && u.unit_no <= 24)
+    // Grade 4 History & Geography only (units 11-16); Grade 4 Science (17-24) lives at the unlisted /gs4 page
+    if (practiceTab === "4") return all.filter((u) => u.unit_no >= 11 && u.unit_no <= 16)
     if (practiceTab === "5") return all.filter((u) => u.unit_no >= 1 && u.unit_no <= 5)
     return all.filter((u) => u.unit_no >= 6 && u.unit_no <= 10)
   }, [data, practiceTab])
@@ -153,7 +156,8 @@ function ProfileContent() {
       if (!res.ok) throw new Error(json.error || "Update failed")
 
       setData((prev) => (prev ? { ...prev, profile: json.profile } : prev))
-      setPracticeTab(editGrade as "4" | "5" | "6")
+      const savedStudentGrade = parseGrade(editGrade)
+      if (savedStudentGrade) setPracticeTab(String(savedStudentGrade) as "4" | "5" | "6")
       setEditing(false)
       setSaveMessage("Profile saved!")
       // Refresh NextAuth JWT session so navbar & practice selector pick up new grade/name
@@ -222,7 +226,7 @@ function ProfileContent() {
             </Button>
           </Link>
           <div className="flex flex-wrap gap-2">
-            <Link href={profile.grade === 4 ? "/g4" : "/practice"}>
+            <Link href={parseGrade(profile.grade) === 4 ? "/g4" : "/practice"}>
               <Button className="kid-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white gap-1.5">
                 <BookOpen className="h-4 w-4" />
                 Practice Mode
@@ -279,7 +283,7 @@ function ProfileContent() {
                 <p className="text-sm text-slate-500">{profile.email}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-bold">
                   <span className="rounded-full bg-indigo-100 border border-indigo-200 px-3 py-0.5 text-indigo-800">
-                    {profile.grade ? `🎓 Grade ${profile.grade}` : "🎓 Grade not set"}
+                    {profile.grade ? `🎓 ${formatGradeLabel(profile.grade)}` : "🎓 Grade not set"}
                   </span>
                   <span className="inline-flex items-center gap-1 text-slate-500">
                     <Calendar className="h-3.5 w-3.5" />
@@ -323,9 +327,9 @@ function ProfileContent() {
                   className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
                 >
                   <option value="" disabled>Select your grade</option>
-                  <option value="4">Grade 4</option>
-                  <option value="5">Grade 5</option>
-                  <option value="6">Grade 6</option>
+                  {GRADE_OPTIONS.map((g) => (
+                    <option key={g.value} value={g.value}>{g.label}</option>
+                  ))}
                 </select>
               </div>
               <div className="flex items-end">

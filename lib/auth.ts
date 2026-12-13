@@ -4,7 +4,7 @@ import GoogleProvider from "next-auth/providers/google"
 import type { Adapter } from "next-auth/adapters"
 import { pool } from "@/lib/db"
 import { verifyPassword } from "./auth-utils"
-import { ensureSchema } from "./schema"
+import { ensureSchema, parseGrade } from "./schema"
 import { newUsersRequireApproval } from "./app-settings"
 import {
   getCachedAccountStatus,
@@ -322,7 +322,7 @@ export const authOptions: NextAuthOptions = {
             if (r.rows[0].email) token.email = r.rows[0].email
             token.isActive = r.rows[0].is_active !== false
             token.activeUntil = r.rows[0].active_until ?? null
-            token.grade = r.rows[0].grade ?? null
+            token.grade = parseGrade(r.rows[0].grade)
             if (r.rows[0].name) token.name = r.rows[0].name
           }
           token.statusCheckedAt = Date.now()
@@ -348,7 +348,7 @@ export const authOptions: NextAuthOptions = {
       // Populate session.user.id from the JWT token
       if (session.user && token?.id) {
         session.user.id = token.id
-        session.user.grade = token.grade ?? null
+        session.user.grade = parseGrade(token.grade)
         session.user.disabled = Boolean(token.disabled)
         session.user.activeUntil = token.activeUntil ?? null
         if (token.name) session.user.name = token.name

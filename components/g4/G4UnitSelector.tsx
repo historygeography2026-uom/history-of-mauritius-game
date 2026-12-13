@@ -1,7 +1,7 @@
 // G4UnitSelector.tsx — Grade 4 Practice Unit Selector (same aesthetic as PracticeUnitSelector)
 "use client"
 
-import { useState, useMemo, useRef } from "react"
+import { useMemo, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion"
@@ -335,21 +335,34 @@ function UnitQuestCard({
   )
 }
 
-const SUBJECT_TABS: { key: G4Subject; label: string; emoji: string; badge: string }[] = [
-  { key: "hg", label: "History & Geography", emoji: "\uD83D\uDCD6", badge: "Grade 4 \u2014 History & Geography" },
-  { key: "science", label: "Science", emoji: "\uD83D\uDD2C", badge: "Grade 4 \u2014 Science" },
-]
+const SUBJECT_META: Record<G4Subject, { label: string; emoji: string; badge: string; island: string; bubble: string }> = {
+  hg: {
+    label: "History & Geography",
+    emoji: "\uD83D\uDCD6",
+    badge: "Grade 4 \u2014 History & Geography",
+    island: "Grade 4 Practice Island",
+    bubble: "Grade 4!",
+  },
+  science: {
+    label: "Science",
+    emoji: "\uD83D\uDD2C",
+    badge: "Grade 4 \u2014 Science",
+    island: "Grade 4 Science Island",
+    bubble: "Science!",
+  },
+}
 
 export default function G4UnitSelector({
   units,
   onStart,
   progressMap = {},
+  subject = "hg",
 }: {
   units: PracticeUnit[]
   onStart: (unitId: number) => void
   progressMap?: Record<number, UnitProgress>
+  subject?: G4Subject
 }) {
-  const [subject, setSubject] = useState<G4Subject>("hg")
   const visibleUnits = useMemo(
     () => (units || []).filter((u) => getG4Subject(u.unit_no) === subject),
     [units, subject]
@@ -358,7 +371,7 @@ export default function G4UnitSelector({
     () => visibleUnits.filter((u) => Number(u.question_count) > 0).length,
     [visibleUnits]
   )
-  const activeTab = SUBJECT_TABS.find((t) => t.key === subject) || SUBJECT_TABS[0]
+  const activeMeta = SUBJECT_META[subject] || SUBJECT_META.hg
 
   return (
     <div className="relative z-10 min-h-screen">
@@ -416,14 +429,14 @@ export default function G4UnitSelector({
               transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.8 }}
               className="absolute -top-2 -right-8 hidden rounded-2xl rounded-bl-sm bg-white px-3.5 py-1.5 font-display text-sm font-bold text-[#333a56] shadow-lg border border-slate-100 sm:block"
             >
-              {"Grade 4!"}
+              {activeMeta.bubble}
             </motion.div>
           </div>
 
           <div className="flex flex-col items-center gap-3 sm:items-start">
             <span className="flex items-center gap-1.5 rounded-full bg-[#4aa3bd]/15 px-4 py-1 font-display text-xs font-bold tracking-wider text-[#4aa3bd] uppercase border border-[#4aa3bd]/20">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Grade 4 Practice Island
+              {activeMeta.island}
             </span>
 
             <h1 className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#333a56] tracking-tight text-balance">
@@ -452,51 +465,16 @@ export default function G4UnitSelector({
       </header>
 
       {/* Quest Cards Grid */}
-      <section aria-label="Grade 4 practice units" className="mx-auto max-w-6xl px-4 pt-4 pb-20">
-        {/* Subject tabs */}
-        <div
-          role="tablist"
-          aria-label="Grade 4 subjects"
-          className="mx-auto mb-5 flex w-fit items-center gap-1 rounded-full border-2 border-[#333a56]/10 bg-white p-1.5 shadow-[0_5px_0_0_rgba(51,58,86,0.1)]"
-        >
-          {SUBJECT_TABS.map((tab) => {
-            const active = tab.key === subject
-            return (
-              <button
-                key={tab.key}
-                id={`g4-subject-tab-${tab.key}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSubject(tab.key)}
-                className={`relative rounded-full px-4 py-2 font-display text-sm font-bold transition-colors sm:px-5 ${
-                  active ? "text-white" : "text-[#333a56]/70 hover:text-[#333a56]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="g4-subject-pill"
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#4aa3bd] to-[#e8845a] shadow-md"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10">
-                  {tab.emoji} {tab.label}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Grade 4 badge */}
+      <section aria-label={`${activeMeta.badge} practice units`} className="mx-auto max-w-6xl px-4 pt-4 pb-20">
+        {/* Grade 4 subject badge */}
         <div className="mx-auto flex w-fit items-center gap-2 rounded-full border-2 border-[#333a56]/10 bg-white px-5 py-2 shadow-[0_5px_0_0_rgba(51,58,86,0.1)] mb-4">
-          <span className="font-display text-sm font-bold text-[#333a56]">{activeTab.emoji} {activeTab.badge}</span>
+          <span className="font-display text-sm font-bold text-[#333a56]">{activeMeta.emoji} {activeMeta.badge}</span>
         </div>
 
         <PracticeProgressSummary
           unitIds={visibleUnits.map((u) => u.id)}
           progressMap={progressMap}
-          label={`Your ${activeTab.badge} Progress`}
+          label={`Your ${activeMeta.badge} Progress`}
         />
 
         {/* 3D Quest Cards Grid with Framer Motion Staggered Pop-in & Spring Reflow */}

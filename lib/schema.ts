@@ -97,9 +97,5 @@ export function ensureSchema(): Promise<void> {
   return schemaPromise
 }
 
-export const VALID_GRADES = [4, 5, 6] as const
-
-export function parseGrade(value: unknown): number | null {
-  const n = Number(value)
-  return (VALID_GRADES as readonly number[]).includes(n) ? n : null
-}
+// Grade helpers live in lib/grades.ts (client-safe); re-exported for server routes.
+export { VALID_GRADES, parseGrade } from "@/lib/grades"

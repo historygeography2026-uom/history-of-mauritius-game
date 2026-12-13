@@ -10,6 +10,7 @@ import { useSession, signOut } from "next-auth/react"
 import { ProgressMap } from "@/components/progress-map"
 import { DodoMascot } from "@/components/dodo-mascot"
 import { DodoIcon } from "@/components/ui/dodo-icon"
+import { formatGradeShort, parseGrade } from "@/lib/grades"
 
 export const dynamic = 'force-dynamic'
 
@@ -214,7 +215,7 @@ export default function SubjectSelection() {
                 <span className="hidden sm:inline">Explore Map</span>
               </Button>
             </Link>
-            <Link href={session?.user?.grade === 4 ? "/g4" : "/practice"}>
+            <Link href={parseGrade(profile?.grade ?? session?.user?.grade) === 4 ? "/g4" : "/practice"}>
               <Button className="relative kid-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs sm:text-sm md:text-base">
                 <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
                 <span className="hidden sm:inline">Practice</span>
@@ -231,7 +232,10 @@ export default function SubjectSelection() {
                   title="Open your personal profile & progress"
                 >
                   👋 {profile?.name || session?.user?.name || session?.user?.email || "Student"}
-                  {(profile?.grade || session?.user?.grade) ? ` · G${profile?.grade || session?.user?.grade}` : ""}
+                  {(() => {
+                    const tag = formatGradeShort(profile?.grade || session?.user?.grade)
+                    return tag ? ` · ${tag}` : ""
+                  })()}
                 </Link>
                 <Button onClick={handleLogout} className="kid-btn bg-gradient-to-r from-red-500 to-rose-600 text-white flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs sm:text-sm md:text-base">
                   <LogOut className="h-4 w-4 shrink-0" />
@@ -325,9 +329,10 @@ export default function SubjectSelection() {
               Pick a subject above to begin! Each one has 3 exciting levels with fun games, 
               pictures, and amazing facts about our beautiful island. Collect ⭐ stars and become a Mauritius expert!
             </p>
-            <div className="mt-5 text-sm text-card-foreground/80 font-medium italic space-y-1">
+            <div className="mt-5 text-sm text-card-foreground/80 font-medium italic space-y-2">
               <p>This learning platform was developed at the University of Mauritius by Abdallah Peerally and Sameerchand Pudaruth.</p>
               <p>This work is supported by the Higher Education Commission (HEC) of Mauritius under the award number INT-2025-00135.</p>
+              <p>We gratefully acknowledge the support of the Mauritius Institute of Education (MIE) in granting permission to use its History and Geography textbooks for Grades 4, 5 and 6 to develop questions for this educational portal.</p>
             </div>
           </div>
         </Card>
