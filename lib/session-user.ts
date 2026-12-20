@@ -6,7 +6,7 @@ import { parseGrade } from "@/lib/grades"
 
 export interface ActiveStudent {
   id: number
-  grade: number | null
+  grade: string | null
   name: string | null
   email: string | null
 }

@@ -9,7 +9,19 @@ import { pool } from "@/lib/db"
  * Mirrors scripts/18_nov2026_requirements.sql.
  */
 const STATEMENTS = [
-  `ALTER TABLE users ADD COLUMN IF NOT EXISTS grade SMALLINT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS grade VARCHAR(20)`,
+  // Widen legacy SMALLINT grade (4/5/6) to VARCHAR so it also supports Parent/Teacher/Student
+  // while preserving existing '4'/'5'/'6' records.
+  `DO $$
+   BEGIN
+     IF EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'users'
+         AND column_name = 'grade' AND data_type <> 'character varying'
+     ) THEN
+       ALTER TABLE users ALTER COLUMN grade TYPE VARCHAR(20) USING grade::text;
+     END IF;
+   END $$`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS active_until DATE`,
   `CREATE INDEX IF NOT EXISTS idx_users_grade ON users(grade)`,
@@ -97,5 +109,5 @@ export function ensureSchema(): Promise<void> {
   return schemaPromise
 }
 
-// Grade helpers live in lib/grades.ts (client-safe); re-exported for server routes.
-export { VALID_GRADES, parseGrade } from "@/lib/grades"
+// Grade / role helpers live in lib/grades.ts (client-safe); re-exported for server routes.
+export { VALID_GRADES, parseGrade, parseRegistrationRole } from "@/lib/grades"

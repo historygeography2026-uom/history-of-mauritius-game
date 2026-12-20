@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
 import { getMasteryMilestone, type UnitProgress } from "@/lib/practice-progress-types"
-import { GRADE_OPTIONS, formatGradeLabel, parseGrade } from "@/lib/grades"
+import { GRADE_OPTIONS, formatGradeLabel, parseGrade, toStudentGradeNumber } from "@/lib/grades"
 
 interface ProfilePayload {
   profile: {
@@ -32,7 +32,7 @@ interface ProfilePayload {
     name: string | null
     email: string
     image: string | null
-    grade: number | null
+    grade: string | null
     created_at: string
   }
   game: {
@@ -114,8 +114,8 @@ function ProfileContent() {
         if (!mounted) return
         setData(payload)
         setEditName(payload.profile.name || "")
-        const studentGrade = parseGrade(payload.profile.grade)
-        setEditGrade(studentGrade ? String(studentGrade) : "")
+        setEditGrade(parseGrade(payload.profile.grade) ?? "")
+        const studentGrade = toStudentGradeNumber(payload.profile.grade)
         if (studentGrade) {
           setPracticeTab(String(studentGrade) as "4" | "5" | "6")
         }
@@ -143,20 +143,20 @@ function ProfileContent() {
     setSaveMessage(null)
     setError(null)
     if (!editName.trim()) return setError("Please enter your name")
-    if (!editGrade) return setError("Please select your grade")
+    if (!editGrade) return setError("Please select your grade or role")
 
     setSaving(true)
     try {
       const res = await fetch("/api/user/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName.trim(), grade: Number(editGrade) }),
+        body: JSON.stringify({ name: editName.trim(), grade: editGrade }),
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json.error || "Update failed")
 
       setData((prev) => (prev ? { ...prev, profile: json.profile } : prev))
-      const savedStudentGrade = parseGrade(editGrade)
+      const savedStudentGrade = toStudentGradeNumber(editGrade)
       if (savedStudentGrade) setPracticeTab(String(savedStudentGrade) as "4" | "5" | "6")
       setEditing(false)
       setSaveMessage("Profile saved!")
@@ -226,7 +226,7 @@ function ProfileContent() {
             </Button>
           </Link>
           <div className="flex flex-wrap gap-2">
-            <Link href={parseGrade(profile.grade) === 4 ? "/g4" : "/practice"}>
+            <Link href={toStudentGradeNumber(profile.grade) === 4 ? "/g4" : "/practice"}>
               <Button className="kid-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white gap-1.5">
                 <BookOpen className="h-4 w-4" />
                 Practice Mode
@@ -244,7 +244,7 @@ function ProfileContent() {
         {/* Welcome / Missing grade banner */}
         {!profile.grade && (
           <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-900">
-            👋 Welcome! Please pick your Grade below so your Practice Mode opens on the right curriculum units.
+            👋 Welcome! Please select your Grade or Role below.
           </div>
         )}
 
@@ -318,7 +318,7 @@ function ProfileContent() {
                 />
               </div>
               <div>
-                <Label htmlFor="prof-grade" className="text-xs font-bold">Grade</Label>
+                <Label htmlFor="prof-grade" className="text-xs font-bold">Grade / Role</Label>
                 <select
                   id="prof-grade"
                   value={editGrade}
@@ -326,7 +326,7 @@ function ProfileContent() {
                   required
                   className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
                 >
-                  <option value="" disabled>Select your grade</option>
+                  <option value="" disabled>Select your grade or role</option>
                   {GRADE_OPTIONS.map((g) => (
                     <option key={g.value} value={g.value}>{g.label}</option>
                   ))}

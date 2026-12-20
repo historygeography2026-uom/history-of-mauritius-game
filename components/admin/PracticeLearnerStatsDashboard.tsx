@@ -10,7 +10,7 @@ interface LearnerRow {
   id: number
   name: string
   email?: string
-  grade?: number | null
+  grade?: string | null
   total_attempts: number
   total_sessions: number
   units_attempted: number
@@ -93,7 +93,7 @@ interface Props {}
 export default function PracticeLearnerStatsDashboard({}: Props) {
   const [learners, setLearners] = useState<LearnerRow[]>([])
   const [unitStats, setUnitStats] = useState<UnitStatRow[]>([])
-  const [gradeFilter, setGradeFilter] = useState<"all" | "4" | "5" | "6" | "none">("all")
+  const [gradeFilter, setGradeFilter] = useState<string>("all")
   const [loading, setLoading] = useState(true)
 
   const fetchStats = useCallback(async () => {
@@ -216,15 +216,15 @@ export default function PracticeLearnerStatsDashboard({}: Props) {
             </h2>
             <select
               value={gradeFilter}
-              onChange={(e) => setGradeFilter(e.target.value as any)}
-              aria-label="Filter learners by grade"
+              onChange={(e) => setGradeFilter(e.target.value)}
+              aria-label="Filter learners by grade or role"
               className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700"
             >
-              <option value="all">All Grades</option>
+              <option value="all">All Grades / Roles</option>
               {GRADE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-              <option value="none">No Grade</option>
+              <option value="none">Not Set</option>
             </select>
           </div>
           <table className="w-full text-left text-sm">
@@ -243,7 +243,7 @@ export default function PracticeLearnerStatsDashboard({}: Props) {
                   const g = parseGrade(l.grade)
                   if (gradeFilter === "all") return true
                   if (gradeFilter === "none") return g === null
-                  return String(g) === gradeFilter
+                  return (g ?? String(l.grade)) === gradeFilter
                 })
                 .map((l) => (
                 <tr key={l.id} className="hover:bg-gray-50">

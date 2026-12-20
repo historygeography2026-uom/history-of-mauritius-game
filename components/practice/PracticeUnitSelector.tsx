@@ -13,7 +13,7 @@ import {
   Star,
 } from "lucide-react"
 import { PracticeProgressSummary, UnitProgressSection } from "./PracticeProgressBanner"
-import { parseGrade } from "@/lib/grades"
+import { toStudentGradeNumber } from "@/lib/grades"
 import type { UnitProgress } from "@/lib/practice-progress-types"
 
 import {
@@ -303,7 +303,7 @@ export default function PracticeUnitSelector({
   progressMap?: Record<number, UnitProgress>
   defaultGrade?: string | number | null
 }) {
-  const defaultStudentGrade = parseGrade(defaultGrade)
+  const defaultStudentGrade = toStudentGradeNumber(defaultGrade)
   const [filter, setFilter] = useState<"g5" | "g6">(defaultStudentGrade === 5 ? "g5" : "g6")
 
   useEffect(() => {

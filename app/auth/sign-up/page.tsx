@@ -11,14 +11,14 @@ import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Info } from "lucide-react"
-import { GRADE_OPTIONS } from "@/lib/grades"
+import { REGISTRATION_OPTIONS } from "@/lib/grades"
 
 export const dynamic = 'force-dynamic'
 
 const ADMIN_CONTACT_EMAIL = "historygeography2026@gmail.com"
 const ADMIN_FACEBOOK_URL = "https://www.facebook.com/hgmauritius/"
 
-const GRADES = GRADE_OPTIONS
+const ACCOUNT_TYPES = REGISTRATION_OPTIONS
 
 export default function SignUpPage() {
   const [step, setStep] = useState<"details" | "verify">("details")
@@ -59,7 +59,7 @@ export default function SignUpPage() {
     setError(null)
     setInfo(null)
 
-    if (!grade) return setError("Please select your grade")
+    if (!grade) return setError("Please select Parent, Teacher, or Student")
     if (password !== repeatPassword) return setError("Passwords do not match")
     if (password.length < 8) return setError("Password must be at least 8 characters")
 
@@ -214,7 +214,7 @@ export default function SignUpPage() {
                     <Input id="fullName" type="text" placeholder="John Doe" required maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="grade">Grade</Label>
+                    <Label htmlFor="grade">Account Type</Label>
                     <select
                       id="grade"
                       required
@@ -222,8 +222,8 @@ export default function SignUpPage() {
                       onChange={(e) => setGrade(e.target.value)}
                       className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                     >
-                      <option value="" disabled>Select your grade</option>
-                      {GRADES.map((g) => (
+                      <option value="" disabled>Select Parent, Teacher, or Student</option>
+                      {ACCOUNT_TYPES.map((g) => (
                         <option key={g.value} value={g.value}>{g.label}</option>
                       ))}
                     </select>

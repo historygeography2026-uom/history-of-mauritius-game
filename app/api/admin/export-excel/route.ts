@@ -67,7 +67,11 @@ export async function GET(request: Request) {
         SELECT 
           u.name AS "Student Name",
           u.email AS "Email",
-          COALESCE('Grade ' || u.grade::text, 'N/A') AS "Grade",
+          CASE
+            WHEN u.grade IS NULL THEN 'N/A'
+            WHEN u.grade::text IN ('4', '5', '6') THEN 'Grade ' || u.grade::text
+            ELSE u.grade::text
+          END AS "Grade",
           pu.unit_name AS "Unit",
           COUNT(DISTINCT ps.id)::int AS "Total Sessions",
           COUNT(pa.id)::int AS "Questions Attempted",
@@ -84,7 +88,7 @@ export async function GET(request: Request) {
         JOIN practice_units pu ON ps.unit_id = pu.id
         LEFT JOIN practice_attempts pa ON pa.session_id = ps.id
         GROUP BY u.id, u.name, u.email, u.grade, pu.unit_name, pu.unit_no
-        ORDER BY u.grade NULLS LAST, u.name, pu.unit_no
+        ORDER BY u.grade::text NULLS LAST, u.name, pu.unit_no
       `)
 
       const sheet = workbook.addWorksheet('Practice Results')

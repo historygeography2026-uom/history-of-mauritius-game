@@ -82,9 +82,13 @@ export default function AdminLoginModal({ onClose, onLogin, initialError }: Admi
             )}
 
             <div>
-              <label className="block text-sm font-semibold mb-2 text-card-foreground">Admin Username</label>
+              <label htmlFor="admin-username" className="block text-sm font-semibold mb-2 text-card-foreground">Admin Username</label>
               <input
+                id="admin-username"
+                name="username"
                 type="text"
+                autoComplete="username"
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter admin username"
@@ -94,9 +98,12 @@ export default function AdminLoginModal({ onClose, onLogin, initialError }: Admi
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-2 text-card-foreground">Password</label>
+              <label htmlFor="admin-password" className="block text-sm font-semibold mb-2 text-card-foreground">Password</label>
               <input
+                id="admin-password"
+                name="password"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"

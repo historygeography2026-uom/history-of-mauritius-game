@@ -7,6 +7,7 @@ import { Star, Volume2 } from "lucide-react"
 import Image from "next/image"
 import dynamic from "next/dynamic"
 import { DodoMascot, getRandomMessage } from "@/components/dodo-mascot"
+import { WrongAnswerNotice } from "@/components/quiz/WrongAnswerNotice"
 const GameConfetti = dynamic(() => import("@/components/game-confetti").then((m) => ({ default: m.GameConfetti })), { ssr: false })
 import { useGameSounds, isGameMuted } from "@/hooks/use-game-sounds"
 
@@ -101,7 +102,7 @@ export default function MatchingGame({
     setGaveUp(true)
     setFeedback({ show: false, correct: false })
     setMascotMood("encouraging")
-    setMascotMessage("No worries! Try again next time! 💪")
+    setMascotMessage("You can review the matches at the end.")
   }
 
   // Instant evaluation function when both sides are picked
@@ -340,13 +341,13 @@ export default function MatchingGame({
           </div>
         </div>
 
-        {/* Skipped state (no answers revealed) */}
+        {/* Skipped state (answers revealed at end of quiz) */}
         {gaveUp && (
-          <div className="mt-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-center">
-            <p className="font-extrabold text-amber-900 text-base">
-              💪 No worries! Tap Continue to move to the next question.
-            </p>
-          </div>
+          <WrongAnswerNotice
+            className="mt-4"
+            title="Question skipped."
+            subtitle="The correct matches will be provided at the end of the quiz."
+          />
         )}
 
         {/* Action Controls */}

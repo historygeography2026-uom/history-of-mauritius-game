@@ -8,6 +8,8 @@ import FillBlankQuestionScreen from "@/components/practice/FillBlankQuestionScre
 import OrderingQuestionScreen from "@/components/practice/OrderingQuestionScreen"
 import MatchingQuestionScreen from "@/components/practice/MatchingQuestionScreen"
 import PracticeCompleteScreen from "@/components/practice/PracticeCompleteScreen"
+import { formatPracticeTopicLabel } from "@/lib/practice-topics"
+import type { QuizReviewItem } from "@/lib/quiz-review-types"
 
 interface SessionQuestion {
   id: number
@@ -71,6 +73,8 @@ function PracticePlayContent({ basePath }: { basePath: string }) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [completed, setCompleted] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [completing, setCompleting] = useState(false)
+  const [reviewItems, setReviewItems] = useState<QuizReviewItem[]>([])
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   const hasEndedRef = useRef(false)
   const router = useRouter()
@@ -129,25 +133,30 @@ function PracticePlayContent({ basePath }: { basePath: string }) {
     }
   }, [sessionId, router])
 
-  const endSession = async (reason: "completed" | "exited" | "abandoned") => {
-    if (hasEndedRef.current || !sessionId) return
+  const endSession = async (reason: "completed" | "exited" | "abandoned"): Promise<any | null> => {
+    if (hasEndedRef.current || !sessionId) return null
     const pending = pendingAbandonTimers.get(sessionId)
     if (pending !== undefined) {
       window.clearTimeout(pending)
       pendingAbandonTimers.delete(sessionId)
     }
     hasEndedRef.current = true
+    let endData: any = null
     try {
-      await fetch("/api/practice/session/end", {
+      const res = await fetch("/api/practice/session/end", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: Number(sessionId), exit_reason: reason }),
         keepalive: true,
       })
+      if (res.ok) {
+        endData = await res.json().catch(() => null)
+      }
     } catch (e) {
       console.error("Failed to end session:", e)
     }
     sessionStorage.removeItem(`practice_session_${sessionId}`)
+    return endData
   }
 
   // End session on genuine navigation away / tab close (deferred so React StrictMode remounts cancel it)
@@ -214,10 +223,15 @@ function PracticePlayContent({ basePath }: { basePath: string }) {
     return result
   }
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (currentIndex + 1 >= (sessionData?.total_questions || 0)) {
-      endSession("completed")
       setCompleted(true)
+      setCompleting(true)
+      const endData = await endSession("completed")
+      if (Array.isArray(endData?.review)) {
+        setReviewItems(endData.review)
+      }
+      setCompleting(false)
     } else {
       setCurrentIndex((prev) => prev + 1)
     }
@@ -270,6 +284,8 @@ function PracticePlayContent({ basePath }: { basePath: string }) {
         unit={sessionData.unit}
         correct={score.correct}
         answered={score.answered}
+        reviewItems={reviewItems}
+        reviewLoading={completing}
         onPracticeAgain={handlePracticeAgain}
         onBackToUnits={() => router.push(basePath)}
       />
@@ -311,6 +327,7 @@ function PracticePlayContent({ basePath }: { basePath: string }) {
   const qProps = {
     questionNumber: currentIndex + 1,
     totalQuestions: sessionData.total_questions,
+    topicLabel: formatPracticeTopicLabel(sessionData.unit),
     onExit: handleExit,
     onNext: handleNext,
   }

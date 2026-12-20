@@ -8,6 +8,7 @@ import { Star, GripVertical, Volume2 } from "lucide-react"
 import Image from "next/image"
 import dynamic from "next/dynamic"
 import { DodoMascot, getRandomMessage } from "@/components/dodo-mascot"
+import { WrongAnswerNotice } from "@/components/quiz/WrongAnswerNotice"
 const GameConfetti = dynamic(() => import("@/components/game-confetti").then(m => ({ default: m.GameConfetti })), { ssr: false })
 import { useGameSounds, isGameMuted } from "@/hooks/use-game-sounds"
 
@@ -293,15 +294,13 @@ export default function ReorderGame({
         </Button>
       ) : (
         <div className="space-y-3">
-          <div className={`rounded-2xl p-3 text-center ${
-            wasCorrect
-              ? "bg-gradient-to-br from-green-100 to-green-200 border-2 border-green-400"
-              : "bg-gradient-to-br from-orange-100 to-orange-200 border-2 border-orange-400"
-          }`}>
-            <p className="text-2xl md:text-3xl font-bold text-card-foreground">
-              {wasCorrect ? "🎉 Perfect Timeline!" : "💪 Not quite the right order!"}
-            </p>
-          </div>
+          {wasCorrect ? (
+            <div className="rounded-2xl p-3 text-center bg-gradient-to-br from-green-100 to-green-200 border-2 border-green-400">
+              <p className="text-2xl md:text-3xl font-bold text-card-foreground">🎉 Perfect Timeline!</p>
+            </div>
+          ) : (
+            <WrongAnswerNotice />
+          )}
 
           <Button
             onClick={() => onComplete(wasCorrect ? 1 : 0, submittedOrderRef.current)}

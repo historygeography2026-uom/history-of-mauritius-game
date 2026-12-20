@@ -158,7 +158,7 @@ export async function GET() {
 
 /**
  * PATCH /api/user/me — Update the signed-in student's display name and/or grade.
- * Body: { name?: string, grade?: 4 | 5 | 6 }
+ * Body: { name?: string, grade?: "4" | "5" | "6" | "Parent" | "Teacher" | "Student" }
  */
 export async function PATCH(request: Request) {
   const student = await getActiveStudent()
@@ -183,7 +183,7 @@ export async function PATCH(request: Request) {
       const parsed = parseGrade(body.grade)
       if (!parsed) {
         return NextResponse.json(
-          { error: "Please select Grade 4, 5, or 6" },
+          { error: "Please select Grade 4, 5, 6, Parent, Teacher or Student" },
           { status: 400 }
         )
       }

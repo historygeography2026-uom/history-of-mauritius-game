@@ -7,6 +7,7 @@ import { Star, Volume2 } from "lucide-react"
 import Image from "next/image"
 import dynamic from "next/dynamic"
 import { DodoMascot, getRandomMessage } from "@/components/dodo-mascot"
+import { WrongAnswerNotice } from "@/components/quiz/WrongAnswerNotice"
 const GameConfetti = dynamic(() => import("@/components/game-confetti").then(m => ({ default: m.GameConfetti })), { ssr: false })
 import { useGameSounds, isGameMuted } from "@/hooks/use-game-sounds"
 
@@ -275,12 +276,14 @@ export default function MultipleChoiceGame({
 
       {showResult && (
         <div className="mt-1.5 space-y-1.5">
-          <div
-            className={`rounded-xl p-2 text-center ${isCorrect ? "bg-gradient-to-br from-green-100 to-green-200 border-2 border-green-400" : "bg-gradient-to-br from-orange-100 to-orange-200 border-2 border-orange-400"}`}
-          >
-            <p className="mb-0.5 text-lg font-bold">{isCorrect ? "🎉 Awesome!" : "💪 Good try! Not quite right."}</p>
-            {isCorrect && question.funFact && <p className="text-xs text-card-foreground">{question.funFact}</p>}
-          </div>
+          {isCorrect ? (
+            <div className="rounded-xl p-2 text-center bg-gradient-to-br from-green-100 to-green-200 border-2 border-green-400">
+              <p className="mb-0.5 text-lg font-bold">🎉 Awesome!</p>
+              {question.funFact && <p className="text-xs text-card-foreground">{question.funFact}</p>}
+            </div>
+          ) : (
+            <WrongAnswerNotice />
+          )}
 
           <Button
             onClick={handleNext}

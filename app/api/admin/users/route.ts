@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
     const parsedGrade = rawGrade === null || rawGrade === "" ? null : parseGrade(rawGrade)
     if (rawGrade !== null && rawGrade !== "" && parsedGrade === null) {
       return NextResponse.json(
-        { error: "Grade must be 4, 5 or 6" },
+        { error: "Grade must be 4, 5, 6, Parent, Teacher or Student" },
         { status: 400 }
       )
     }
@@ -326,7 +326,7 @@ export async function PATCH(request: NextRequest) {
       const grade = body.grade === null || body.grade === "" ? null : parseGrade(body.grade)
       if (body.grade !== null && body.grade !== "" && grade === null) {
         return NextResponse.json(
-          { error: "Grade must be 4, 5 or 6" },
+          { error: "Grade must be 4, 5, 6, Parent, Teacher or Student" },
           { status: 400 }
         )
       }

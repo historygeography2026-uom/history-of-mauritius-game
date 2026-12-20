@@ -49,7 +49,7 @@ declare module "next-auth" {
       name?: string | null
       email?: string | null
       image?: string | null
-      grade?: number | null
+      grade?: string | null
       disabled?: boolean
       activeUntil?: string | null
     }

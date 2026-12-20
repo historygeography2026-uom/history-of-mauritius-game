@@ -13,6 +13,7 @@
  */
 
 import { cleanFillAnswers, matchesFillAnswer } from "@/lib/fill-answers"
+import type { QuizReviewItem } from "@/lib/quiz-review-types"
 
 export type QuestionType = "mcq" | "matching" | "fill" | "reorder" | "truefalse"
 
@@ -206,5 +207,119 @@ function checkTrueFalse(answerData: any, studentAnswer: any): CheckResult {
   return {
     is_correct: studentBool === correctAnswer,
     correct_answer: correctAnswer,
+  }
+}
+
+function parseJsonSafe(raw: unknown): any {
+  if (typeof raw !== "string") return raw
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+function extractCorrectMcqText(answerData: any): string {
+  const options = answerData?.options
+  if (!Array.isArray(options)) return ""
+  if (typeof options[0] === "string") {
+    return String(answerData.correct_answer || "").trim()
+  }
+  const hit = options.find((o: any) => o?.is_correct)
+  return String(hit?.text || "").trim()
+}
+
+function extractOriginalReorderTexts(answerData: any): string[] {
+  const items: Array<{ text: any; correct_position: number }> = answerData?.items || []
+  return [...items]
+    .sort((a, b) => (Number(a?.correct_position) || 0) - (Number(b?.correct_position) || 0))
+    .map((i) => String(i?.text ?? "").trim())
+    .filter(Boolean)
+}
+
+/**
+ * Formats a Practice Mode question plus the student's latest attempt into a QuizReviewItem
+ * shown only after the practice session has ended.
+ */
+export function buildPracticeReviewItem({
+  questionNumber,
+  questionType,
+  questionText,
+  imageUrl,
+  answerData: rawAnswerData,
+  attempt,
+}: {
+  questionNumber: number
+  questionType: string
+  questionText: string
+  imageUrl?: string | null
+  answerData: unknown
+  attempt: { student_answer: unknown; is_correct: boolean } | null
+}): QuizReviewItem {
+  const answerData = parseJsonSafe(rawAnswerData) || {}
+  const studentAnswer = attempt ? parseJsonSafe(attempt.student_answer) : undefined
+  const isCorrect = attempt ? Boolean(attempt.is_correct) : null
+
+  let studentAnswerText = "Not answered"
+  let studentAnswerList: string[] | undefined
+  let correctAnswerText = ""
+  let correctAnswerList: string[] | undefined
+  let note: string | undefined
+
+  if (questionType === "mcq") {
+    correctAnswerText = extractCorrectMcqText(answerData)
+    if (studentAnswer !== undefined && studentAnswer !== null) {
+      studentAnswerText = String(studentAnswer).trim() || "Not answered"
+    }
+  } else if (questionType === "truefalse") {
+    correctAnswerText = Boolean(answerData?.correct_answer) ? "True" : "False"
+    if (studentAnswer !== undefined && studentAnswer !== null) {
+      const truthy =
+        typeof studentAnswer === "boolean"
+          ? studentAnswer
+          : String(studentAnswer).trim().toLowerCase() === "true"
+      studentAnswerText = truthy ? "True" : "False"
+    }
+  } else if (questionType === "fill") {
+    const accepted = cleanFillAnswers(Array.isArray(answerData?.answers) ? answerData.answers : [])
+    correctAnswerText = accepted[0] || ""
+    if (accepted.length > 1) {
+      note = `Also accepted: ${accepted.slice(1).join(" | ")}`
+    }
+    if (studentAnswer !== undefined && studentAnswer !== null) {
+      studentAnswerText = String(studentAnswer).trim() || "Not answered"
+    }
+  } else if (questionType === "matching") {
+    const pairs: Array<{ left?: unknown; right?: unknown }> = Array.isArray(answerData?.pairs)
+      ? answerData.pairs
+      : []
+    correctAnswerList = pairs.map((p) => `${String(p?.left ?? "").trim()} → ${String(p?.right ?? "").trim()}`)
+    correctAnswerText = correctAnswerList.join(", ")
+    if (Array.isArray(studentAnswer) && studentAnswer.length > 0) {
+      studentAnswerList = studentAnswer.map(
+        (p: any) => `${String(p?.left ?? "").trim()} → ${String(p?.right ?? "").trim()}`
+      )
+      studentAnswerText = studentAnswerList.join(", ")
+    }
+  } else if (questionType === "reorder") {
+    correctAnswerList = extractOriginalReorderTexts(answerData)
+    correctAnswerText = correctAnswerList.join(" → ")
+    if (Array.isArray(studentAnswer) && studentAnswer.length > 0) {
+      studentAnswerList = studentAnswer.map((item: any) => String(item ?? "").trim())
+      studentAnswerText = studentAnswerList.join(" → ")
+    }
+  }
+
+  return {
+    questionNumber,
+    questionType,
+    questionText,
+    imageUrl,
+    isCorrect,
+    studentAnswerText,
+    studentAnswerList,
+    correctAnswerText,
+    correctAnswerList,
+    note,
   }
 }

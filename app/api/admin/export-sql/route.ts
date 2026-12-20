@@ -126,7 +126,11 @@ export async function GET(request: Request) {
 
     // Idempotent schema prelude so restoring onto an older schema never fails on newer columns/tables
     chunks.push(`-- Ensure latest schema columns & tables exist\n`)
-    chunks.push(`ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS grade SMALLINT;\n`)
+    chunks.push(`ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS grade VARCHAR(20);\n`)
+    // Widen legacy SMALLINT grade so Parent / Teacher / Student rows restore cleanly
+    chunks.push(
+      `DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'grade' AND data_type <> 'character varying') THEN ALTER TABLE users ALTER COLUMN grade TYPE VARCHAR(20) USING grade::text; END IF; END $$;\n`
+    )
     chunks.push(`ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;\n`)
     chunks.push(`ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS active_until DATE;\n`)
     chunks.push(

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { pool } from "@/lib/db"
 import { hashPassword } from "@/lib/auth-utils"
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit"
-import { ensureSchema, parseGrade } from "@/lib/schema"
+import { ensureSchema, parseRegistrationRole } from "@/lib/schema"
 import { isMailerConfigured, sendOtpEmail } from "@/lib/mailer"
 import { hashOtp, OTP_MINUTES_VALID } from "@/lib/otp"
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const name = String(body?.name ?? "").trim()
     const email = String(body?.email ?? "").toLowerCase().trim()
     const password = String(body?.password ?? "")
-    const grade = parseGrade(body?.grade)
+    const grade = parseRegistrationRole(body?.grade)
 
     if (!name || !email || !password) {
       return NextResponse.json({ error: "Name, email and password are required" }, { status: 400 })
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 })
     }
     if (!grade) {
-      return NextResponse.json({ error: "Please select your grade" }, { status: 400 })
+      return NextResponse.json({ error: "Please select Parent, Teacher, or Student" }, { status: 400 })
     }
 
     if (!isMailerConfigured()) {

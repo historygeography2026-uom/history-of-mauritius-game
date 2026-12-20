@@ -10,7 +10,7 @@ import { useSession, signOut } from "next-auth/react"
 import { ProgressMap } from "@/components/progress-map"
 import { DodoMascot } from "@/components/dodo-mascot"
 import { DodoIcon } from "@/components/ui/dodo-icon"
-import { formatGradeShort, parseGrade } from "@/lib/grades"
+import { formatGradeShort, toStudentGradeNumber } from "@/lib/grades"
 
 export const dynamic = 'force-dynamic'
 
@@ -215,7 +215,7 @@ export default function SubjectSelection() {
                 <span className="hidden sm:inline">Explore Map</span>
               </Button>
             </Link>
-            <Link href={parseGrade(profile?.grade ?? session?.user?.grade) === 4 ? "/g4" : "/practice"}>
+            <Link href={toStudentGradeNumber(profile?.grade ?? session?.user?.grade) === 4 ? "/g4" : "/practice"}>
               <Button className="relative kid-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs sm:text-sm md:text-base">
                 <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
                 <span className="hidden sm:inline">Practice</span>

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, memo, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation" // Added useRouter
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Trophy, Star, ArrowLeft, CheckCircle, Clock, Zap, LogOut } from "lucide-react"
+import { Trophy, Star, ArrowLeft, Clock, Zap, LogOut } from "lucide-react"
 import dynamic from "next/dynamic"
 import { useQuestions } from "@/hooks/use-questions"
 import { GAME_CONFIG } from "@/lib/game-config"
@@ -18,6 +18,8 @@ import { saveProgress } from "@/components/progress-map"
 import { useSession } from "next-auth/react"
 import { getGuestToken } from "@/lib/guest-identity"
 import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
+import { QuizAnswerReview } from "@/components/quiz/QuizAnswerReview"
+import { buildGameReviewItems, type GameAnsweredRecord } from "@/lib/game-review"
 
 // Dynamically import heavy game components — only the active type loads
 const MultipleChoiceGame = dynamic(() => import("@/components/multiple-choice-game"), { ssr: false })
@@ -422,12 +424,14 @@ const GamePage = () => {
       recordQuestionAnswered(isCorrect, currentQuestion.type)
     }
     
-    setAnsweredQuestions((prev: Record<number, { stars: number; title: string; type: string }>) => ({
+    setAnsweredQuestions((prev: Record<number, GameAnsweredRecord>) => ({
       ...prev,
       [currentQuestionIndex]: {
         stars: clampedStars,
         title: currentQuestion.title || "Question",
         type: currentQuestion.type || "unknown",
+        isCorrect,
+        studentAnswer,
       },
     }))
     setTotalStars((prev) => prev + clampedStars)
@@ -732,13 +736,15 @@ const GamePage = () => {
     // Only round the percent for display purposes
     const timeBonusPercent = Math.round(timeRemainingFraction * GAME_CONFIG.TIME_BONUS_MAX_PERCENT)
 
+    const gameReviewItems = buildGameReviewItems(mixedQuestions, answeredQuestions)
+
     return (
       <>
         <GameConfetti trigger={showLevelCompleteConfetti} type="levelComplete" duration={5000} />
         <div className="min-h-screen bg-transparent p-4 md:p-8">
           {/* PERF FIX: Removed GPU-heavy blobs from completion screen too */}
 
-          <div className="mx-auto max-w-2xl relative z-10">
+          <div className="mx-auto max-w-3xl relative z-10">
             <Button onClick={() => {
               // CRITICAL: Force cleanup BEFORE navigation
               isUnmountingRef.current = true
@@ -784,28 +790,6 @@ const GamePage = () => {
                 : `Congratulations! You've completed all questions for ${subjectNames[subject as keyof typeof subjectNames] || subject} - Level ${level}!`
               }
             </p>
-
-            <div className="mb-8 space-y-3">
-              {mixedQuestions.map((question, index) => (
-                <div
-                  key={question.id}
-                  className="flex items-center justify-between rounded-lg bg-white/50 p-4 animate-pop-in"
-                  style={{ animationDelay: `${0.1 * index}s` }}
-                >
-                  <div className="flex items-center gap-3">
-                    <CheckCircle className="h-6 w-6 text-green-500" />
-                    <span className="font-bold text-card-foreground">
-                      Question {index + 1} - {answeredQuestions[index]?.title || "Unknown"}{" "}
-                      {/* Added fallback for title */}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Star className="h-5 w-5 fill-secondary text-secondary" />
-                    <span className="font-bold text-secondary">{answeredQuestions[index]?.stars || 0}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
 
             {/* Score Breakdown */}
             <div className="mb-4 rounded-xl bg-gradient-to-r from-secondary to-primary p-6">
@@ -853,6 +837,12 @@ const GamePage = () => {
               📊 View My Progress
             </Button>
           </Card>
+
+          <QuizAnswerReview
+            items={gameReviewItems}
+            heading="Quiz Answer Review"
+            subtitle="Check every question, your answer, and the correct answer below."
+          />
         </div>
       </div>
       </>

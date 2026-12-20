@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ArrowLeft, Plus, Trash2, RefreshCw, UserPlus, Search, ArrowUp, ArrowDown, ChevronsUpDown, Download, ChevronLeft, ChevronRight } from "lucide-react"
+import { ArrowLeft, Plus, Trash2, RefreshCw, UserPlus, Search, X, ArrowUp, ArrowDown, ChevronsUpDown, Download, ChevronLeft, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { GRADE_OPTIONS, formatGradeLabel, parseGrade } from "@/lib/grades"
+import { GRADE_OPTIONS, VALID_GRADES, formatGradeLabel, parseGrade } from "@/lib/grades"
 
 interface AdminUser {
   id: number
@@ -20,7 +20,7 @@ interface AdminUser {
   is_admin?: boolean
   has_password: boolean
   providers: string[]
-  grade: number | null
+  grade: string | null
   is_active: boolean
   active_until: string | null
   created_at: string
@@ -89,6 +89,68 @@ function ProviderBadges({ providers, hasPassword }: { providers: string[]; hasPa
   )
 }
 
+function ResetPasswordForm({
+  userId,
+  value,
+  isSaving,
+  compact,
+  onChange,
+  onSubmit,
+}: {
+  userId: number
+  value: string
+  isSaving: boolean
+  compact?: boolean
+  onChange: (nextValue: string) => void
+  onSubmit: () => void
+}) {
+  // Keep readOnly until interaction so password managers do not autofill the admin's own password into student rows
+  const [unlocked, setUnlocked] = useState(false)
+  const unlock = (el: HTMLInputElement) => {
+    el.readOnly = false
+    if (!unlocked) setUnlocked(true)
+  }
+
+  return (
+    <form
+      autoComplete="off"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+      className={compact ? "flex gap-2 pt-2 border-t border-slate-100" : "flex flex-col gap-2 md:flex-row"}
+    >
+      <Input
+        type="password"
+        name={`replace-password-${userId}`}
+        aria-label="New password"
+        placeholder="New password"
+        autoComplete="new-password"
+        readOnly={!unlocked}
+        data-1p-ignore="true"
+        data-lpignore="true"
+        value={value}
+        onPointerDown={(e) => unlock(e.currentTarget)}
+        onFocus={(e) => unlock(e.currentTarget)}
+        onChange={(e) => onChange(e.target.value)}
+        className={compact ? "flex-1" : undefined}
+      />
+      <Button
+        type="submit"
+        size={compact ? "sm" : undefined}
+        className={
+          compact
+            ? "kid-btn shrink-0 bg-gradient-to-r from-primary to-blue-600 text-white"
+            : "kid-btn whitespace-nowrap bg-gradient-to-r from-primary to-blue-600 text-white"
+        }
+        disabled={isSaving}
+      >
+        {isSaving ? (compact ? "…" : "Saving...") : "Reset"}
+      </Button>
+    </form>
+  )
+}
+
 export default function ResetPasswordPage() {
   const router = useRouter()
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -110,7 +172,8 @@ export default function ResetPasswordPage() {
   const [newGrade, setNewGrade] = useState("")
   const [newActiveUntil, setNewActiveUntil] = useState<string>(presets.endOfYear)
   const [searchQuery, setSearchQuery] = useState("")
-  const [gradeFilter, setGradeFilter] = useState<"all" | "4" | "5" | "6" | "none">("all")
+  const [searchUnlocked, setSearchUnlocked] = useState(false)
+  const [gradeFilter, setGradeFilter] = useState<string>("all")
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled" | "expired">("all")
   const [savingUserId, setSavingUserId] = useState<number | null>(null)
 
@@ -203,7 +266,7 @@ export default function ResetPasswordPage() {
   }
 
   const handleGradeChange = (user: AdminUser, value: string) => {
-    patchUser(user, { grade: value === "" ? null : Number(value) }, `Grade updated for ${user.email}`)
+    patchUser(user, { grade: value === "" ? null : value }, `Grade / role updated for ${user.email}`)
   }
 
   const GradeSelect = ({ user }: { user: AdminUser }) => (
@@ -212,7 +275,7 @@ export default function ResetPasswordPage() {
       disabled={savingUserId === user.id}
       onChange={(e) => handleGradeChange(user, e.target.value)}
       className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
-      aria-label={`Grade for ${user.email}`}
+      aria-label={`Grade or role for ${user.email}`}
     >
       <option value="">—</option>
       {GRADE_OPTIONS.map((opt) => (
@@ -484,7 +547,7 @@ export default function ResetPasswordPage() {
           name: newName.trim() || null,
           email: newEmail.trim(),
           password: newPassword,
-          grade: newGrade ? Number(newGrade) : null,
+          grade: newGrade || null,
           active_until: newActiveUntil.trim() || null,
         }),
       })
@@ -520,7 +583,7 @@ export default function ResetPasswordPage() {
     if (q && !u.email.toLowerCase().includes(q) && !(u.name ?? "").toLowerCase().includes(q)) return false
     const g = parseGrade(u.grade)
     if (gradeFilter === "none" && g !== null) return false
-    if (gradeFilter !== "all" && gradeFilter !== "none" && String(g) !== gradeFilter) return false
+    if (gradeFilter !== "all" && gradeFilter !== "none" && (g ?? String(u.grade)) !== gradeFilter) return false
     if (statusFilter === "active" && !isUserEffectivelyActive(u)) return false
     if (statusFilter === "disabled" && u.is_active) return false
     if (statusFilter === "expired" && !(u.is_active && isUserExpired(u))) return false
@@ -536,8 +599,10 @@ export default function ResetPasswordPage() {
         valA = a.providers.join(",")
         valB = b.providers.join(",")
       } else if (sortColumn === "grade") {
-        valA = parseGrade(a.grade) ?? 0
-        valB = parseGrade(b.grade) ?? 0
+        const gA = parseGrade(a.grade)
+        const gB = parseGrade(b.grade)
+        valA = gA ? VALID_GRADES.indexOf(gA) + 1 : 0
+        valB = gB ? VALID_GRADES.indexOf(gB) + 1 : 0
       } else if (sortColumn === "active_until") {
         valA = a.active_until || "9999-12-31"
         valB = b.active_until || "9999-12-31"
@@ -650,15 +715,15 @@ export default function ResetPasswordPage() {
                   </Button>
                   <select
                     value={gradeFilter}
-                    onChange={(e) => setGradeFilter(e.target.value as typeof gradeFilter)}
+                    onChange={(e) => setGradeFilter(e.target.value)}
                     className="rounded-lg border-2 border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold"
-                    aria-label="Filter by grade"
+                    aria-label="Filter by grade or role"
                   >
-                    <option value="all">All grades</option>
+                    <option value="all">All grades / roles</option>
                     {GRADE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
-                    <option value="none">No grade</option>
+                    <option value="none">Not set</option>
                   </select>
                   <select
                     value={statusFilter}
@@ -672,22 +737,59 @@ export default function ResetPasswordPage() {
                     <option value="expired">Expired</option>
                   </select>
                 </div>
-                <div className="relative w-full sm:w-72">
+                <form
+                  role="search"
+                  autoComplete="off"
+                  onSubmit={(e) => e.preventDefault()}
+                  className="relative w-full sm:w-72"
+                >
+                  <label htmlFor="admin-user-search" className="sr-only">
+                    Search users by name or email
+                  </label>
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
                   <input
-                    type="text"
+                    id="admin-user-search"
+                    name="admin_user_search"
+                    type="search"
                     placeholder="Search by name or email…"
                     value={searchQuery}
+                    readOnly={!searchUnlocked}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    enterKeyHint="search"
+                    data-1p-ignore="true"
+                    data-lpignore="true"
+                    onPointerDown={(e) => {
+                      e.currentTarget.readOnly = false
+                      if (!searchUnlocked) setSearchUnlocked(true)
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.readOnly = false
+                      if (!searchUnlocked) setSearchUnlocked(true)
+                    }}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 text-sm border-2 border-slate-200 rounded-lg focus:outline-none focus:border-primary/50 bg-white"
+                    className="w-full pl-9 pr-9 py-2 text-sm border-2 border-slate-200 rounded-lg focus:outline-none focus:border-primary/50 bg-white [&::-webkit-search-cancel-button]:appearance-none"
                   />
-                </div>
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </form>
               </div>
 
               {/* Add User Form */}
               {showAddForm && (
                 <form
                   onSubmit={handleCreateUser}
+                  autoComplete="off"
                   className="rounded-xl border border-green-200 bg-green-50 p-4 flex flex-col gap-3"
                 >
                   <h3 className="font-semibold text-green-800 flex items-center gap-2">
@@ -696,7 +798,7 @@ export default function ResetPasswordPage() {
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                     <div className="flex flex-col gap-1">
                       <Label htmlFor="new-grade" className="text-xs text-slate-700">
-                        Grade
+                        Grade / Role
                       </Label>
                       <select
                         id="new-grade"
@@ -716,7 +818,9 @@ export default function ResetPasswordPage() {
                       </Label>
                       <Input
                         id="new-name"
+                        name="new-player-name"
                         type="text"
+                        autoComplete="off"
                         placeholder="e.g. Jean-Marie"
                         value={newName}
                         onChange={(e) => setNewName(e.target.value)}
@@ -728,7 +832,9 @@ export default function ResetPasswordPage() {
                       </Label>
                       <Input
                         id="new-email"
+                        name="new-player-email"
                         type="email"
+                        autoComplete="off"
                         placeholder="player@example.com"
                         value={newEmail}
                         onChange={(e) => setNewEmail(e.target.value)}
@@ -741,7 +847,9 @@ export default function ResetPasswordPage() {
                       </Label>
                       <Input
                         id="new-password"
+                        name="new-player-password"
                         type="password"
+                        autoComplete="new-password"
                         placeholder="Min. 8 characters"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
@@ -850,24 +958,14 @@ export default function ResetPasswordPage() {
                                 <div>Joined: <span className="text-slate-700">{formatDateTime(user.created_at)}</span></div>
                               </div>
                               {!isOAuthOnly && (
-                                <div className="flex gap-2 pt-2 border-t border-slate-100">
-                                  <Input
-                                    type="password"
-                                    placeholder="New password"
-                                    value={passwordDrafts[user.id] || ""}
-                                    onChange={(e) => setPasswordDrafts((c) => ({ ...c, [user.id]: e.target.value }))}
-                                    className="flex-1"
-                                  />
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    className="kid-btn shrink-0 bg-gradient-to-r from-primary to-blue-600 text-white"
-                                    onClick={() => handleResetPassword(user)}
-                                    disabled={updatingUserId === user.id}
-                                  >
-                                    {updatingUserId === user.id ? "…" : "Reset"}
-                                  </Button>
-                                </div>
+                                <ResetPasswordForm
+                                  userId={user.id}
+                                  value={passwordDrafts[user.id] || ""}
+                                  isSaving={updatingUserId === user.id}
+                                  compact
+                                  onChange={(next) => setPasswordDrafts((c) => ({ ...c, [user.id]: next }))}
+                                  onSubmit={() => handleResetPassword(user)}
+                                />
                               )}
                               {isOAuthOnly && (
                                 <div className="pt-2 border-t border-slate-100 text-xs text-slate-400 italic">N/A — uses Google sign-in</div>
@@ -936,27 +1034,18 @@ export default function ResetPasswordPage() {
                                     {isOAuthOnly ? (
                                       <span className="text-xs text-slate-400 italic">N/A — uses Google sign-in</span>
                                     ) : (
-                                      <div className="flex flex-col gap-2 md:flex-row">
-                                        <Input
-                                          type="password"
-                                          placeholder="New password"
-                                          value={passwordDrafts[user.id] || ""}
-                                          onChange={(e) =>
-                                            setPasswordDrafts((current) => ({
-                                              ...current,
-                                              [user.id]: e.target.value,
-                                            }))
-                                          }
-                                        />
-                                        <Button
-                                          type="button"
-                                          className="kid-btn whitespace-nowrap bg-gradient-to-r from-primary to-blue-600 text-white"
-                                          onClick={() => handleResetPassword(user)}
-                                          disabled={updatingUserId === user.id}
-                                        >
-                                          {updatingUserId === user.id ? "Saving..." : "Reset"}
-                                        </Button>
-                                      </div>
+                                      <ResetPasswordForm
+                                        userId={user.id}
+                                        value={passwordDrafts[user.id] || ""}
+                                        isSaving={updatingUserId === user.id}
+                                        onChange={(next) =>
+                                          setPasswordDrafts((current) => ({
+                                            ...current,
+                                            [user.id]: next,
+                                          }))
+                                        }
+                                        onSubmit={() => handleResetPassword(user)}
+                                      />
                                     )}
                                   </TableCell>
                                   <TableCell>

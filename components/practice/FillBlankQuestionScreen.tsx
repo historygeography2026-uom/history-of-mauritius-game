@@ -5,6 +5,7 @@ import { useState } from "react"
 import { motion } from "framer-motion"
 import { DodoMascot } from "./dodo-mascot"
 import { PracticeHeader } from "./PracticeHeader"
+import { WrongAnswerNotice } from "@/components/quiz/WrongAnswerNotice"
 import { Volume2 } from "lucide-react"
 import { useGameSounds, isGameMuted } from "@/hooks/use-game-sounds"
 
@@ -32,6 +33,7 @@ interface FillBlankQuestionScreenProps {
   question: FillBlankQuestion
   questionNumber: number
   totalQuestions: number
+  topicLabel?: string
   onExit: () => void
   onAnswer: (answer: string) => Promise<{ is_correct: boolean; correct_answer: any }>
   onNext: () => void
@@ -41,6 +43,7 @@ export default function FillBlankQuestionScreen({
   question,
   questionNumber,
   totalQuestions,
+  topicLabel,
   onExit,
   onAnswer,
   onNext,
@@ -86,7 +89,7 @@ export default function FillBlankQuestionScreen({
     <main className="relative z-10 min-h-screen px-3 sm:px-4 py-3 sm:py-6 font-sans">
       <div className="mx-auto max-w-2xl">
         {/* Header */}
-        <PracticeHeader currentQuestionIndex={questionNumber - 1} totalQuestions={totalQuestions} isCurrentAnswered={checked} onExit={onExit} />
+        <PracticeHeader currentQuestionIndex={questionNumber - 1} totalQuestions={totalQuestions} isCurrentAnswered={checked} topicLabel={topicLabel} onExit={onExit} />
 
         {/* Card */}
         <section
@@ -161,19 +164,13 @@ export default function FillBlankQuestionScreen({
 
           {/* Feedback */}
           {checked && (
-            <div
-              className={`mt-4 sm:mt-6 rounded-xl sm:rounded-2xl p-3 sm:p-4 text-center text-sm sm:text-base font-black shadow-sm ${
-                isCorrect
-                  ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
-                  : "bg-amber-100 text-amber-900 border border-amber-300"
-              }`}
-            >
-              {isCorrect ? (
-                "🎉 That's right! Excellent job! ⭐"
-              ) : (
-                "💪 Good try! Not quite right — keep practising!"
-              )}
-            </div>
+            isCorrect ? (
+              <div className="mt-4 sm:mt-6 rounded-xl sm:rounded-2xl p-3 sm:p-4 text-center text-sm sm:text-base font-black shadow-sm bg-emerald-100 text-emerald-900 border border-emerald-300">
+                🎉 That's right! Excellent job! ⭐
+              </div>
+            ) : (
+              <WrongAnswerNotice className="mt-4 sm:mt-6" />
+            )
           )}
 
           {/* Action button */}
