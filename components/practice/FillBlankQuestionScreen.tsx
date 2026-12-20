@@ -35,7 +35,7 @@ interface FillBlankQuestionScreenProps {
   totalQuestions: number
   topicLabel?: string
   onExit: () => void
-  onAnswer: (answer: string) => Promise<{ is_correct: boolean; correct_answer: any }>
+  onAnswer: (answer: string) => Promise<{ is_correct: boolean; correct_answer: any; accepted_answers?: string[] }>
   onNext: () => void
 }
 
@@ -51,6 +51,8 @@ export default function FillBlankQuestionScreen({
   const [value, setValue] = useState("")
   const [checked, setChecked] = useState(false)
   const [isCorrect, setIsCorrect] = useState(false)
+  const [correctAnswer, setCorrectAnswer] = useState<string | null>(null)
+  const [acceptedNote, setAcceptedNote] = useState<string | undefined>(undefined)
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -73,6 +75,12 @@ export default function FillBlankQuestionScreen({
       const result = await onAnswer(value.trim())
       const correct = Boolean(result.is_correct)
       setIsCorrect(correct)
+      setCorrectAnswer(result.correct_answer != null ? String(result.correct_answer) : null)
+      if (Array.isArray(result.accepted_answers) && result.accepted_answers.length > 1) {
+        setAcceptedNote(`Also accepted: ${result.accepted_answers.slice(1).join(" | ")}`)
+      } else {
+        setAcceptedNote(undefined)
+      }
       setChecked(true)
 
       if (correct) {
@@ -169,7 +177,11 @@ export default function FillBlankQuestionScreen({
                 🎉 That's right! Excellent job! ⭐
               </div>
             ) : (
-              <WrongAnswerNotice className="mt-4 sm:mt-6" />
+              <WrongAnswerNotice
+                className="mt-4 sm:mt-6"
+                correctAnswer={correctAnswer}
+                acceptedVariantsNote={acceptedNote}
+              />
             )
           )}
 

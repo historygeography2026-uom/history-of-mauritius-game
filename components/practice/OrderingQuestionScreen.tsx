@@ -61,6 +61,7 @@ export default function OrderingQuestionScreen({
   )
   const [checked, setChecked] = useState(false)
   const [isCorrect, setIsCorrect] = useState(false)
+  const [correctOrder, setCorrectOrder] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -87,6 +88,11 @@ export default function OrderingQuestionScreen({
       const result = await onAnswer(items.map((i) => i.label))
       const correct = Boolean(result.is_correct)
       setIsCorrect(correct)
+      if (Array.isArray(result.correct_answer)) {
+        setCorrectOrder(result.correct_answer.map((entry: any) => String(entry ?? "").trim()).filter(Boolean))
+      } else {
+        setCorrectOrder([])
+      }
       setChecked(true)
 
       if (correct) {
@@ -207,7 +213,7 @@ export default function OrderingQuestionScreen({
                 🎉 Perfect order! You nailed it! ⭐
               </div>
             ) : (
-              <WrongAnswerNotice className="mt-4 sm:mt-6" />
+              <WrongAnswerNotice className="mt-4 sm:mt-6" correctAnswer={correctOrder} isOrdered />
             )
           )}
 

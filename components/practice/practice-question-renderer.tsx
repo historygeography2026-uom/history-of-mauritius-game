@@ -378,7 +378,24 @@ export default function PracticeQuestionRenderer({
             <p className="text-lg font-bold text-green-700">Correct! Great job!</p>
           </Card>
         ) : (
-          <WrongAnswerNotice />
+          <WrongAnswerNotice
+            correctAnswer={
+              question.question_type === "truefalse" && typeof feedback?.correct_answer === "boolean"
+                ? feedback.correct_answer
+                  ? "True"
+                  : "False"
+                : Array.isArray(feedback?.correct_answer)
+                  ? feedback.correct_answer.map((item: any) =>
+                      item && typeof item === "object" && "left" in item
+                        ? `${item.left} → ${item.right}`
+                        : String(item)
+                    )
+                  : feedback?.correct_answer != null
+                    ? String(feedback.correct_answer)
+                    : null
+            }
+            isOrdered={question.question_type === "reorder"}
+          />
         )
       )}
 

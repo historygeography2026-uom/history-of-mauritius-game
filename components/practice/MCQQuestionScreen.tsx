@@ -59,6 +59,7 @@ export default function MCQQuestionScreen({
   const [selected, setSelected] = useState<number | null>(null)
   const [checked, setChecked] = useState(false)
   const [isCorrect, setIsCorrect] = useState(false)
+  const [correctAnswer, setCorrectAnswer] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -82,6 +83,13 @@ export default function MCQQuestionScreen({
       const result = await onAnswer(selectedOption)
       const correct = Boolean(result.is_correct)
       setIsCorrect(correct)
+      if (typeof result.correct_answer === "boolean") {
+        setCorrectAnswer(result.correct_answer ? "True" : "False")
+      } else if (result.correct_answer !== null && result.correct_answer !== undefined) {
+        setCorrectAnswer(String(result.correct_answer))
+      } else {
+        setCorrectAnswer(null)
+      }
       setChecked(true)
 
       if (correct) {
@@ -152,7 +160,11 @@ export default function MCQQuestionScreen({
           <div className="grid grid-cols-1 gap-2.5 sm:gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Answer options">
             {(question.options || []).map((option, i) => {
               const isSelected = selected === i
-              const isRightSelection = checked && isSelected && isCorrect
+              const isCorrectOption =
+                checked &&
+                correctAnswer !== null &&
+                option.trim().toLowerCase() === correctAnswer.trim().toLowerCase()
+              const isRightSelection = (checked && isSelected && isCorrect) || (checked && !isCorrect && isCorrectOption)
               const isWrongSelection = checked && isSelected && !isCorrect
               const defaultTheme = OPTION_THEMES[i % OPTION_THEMES.length]
 
@@ -204,7 +216,7 @@ export default function MCQQuestionScreen({
                 🎉 Awesome! You got it right! ⭐
               </div>
             ) : (
-              <WrongAnswerNotice className="mt-4 sm:mt-6" />
+              <WrongAnswerNotice className="mt-4 sm:mt-6" correctAnswer={correctAnswer} />
             )
           )}
 

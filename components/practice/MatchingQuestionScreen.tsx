@@ -62,6 +62,7 @@ export default function MatchingQuestionScreen({
   const [matches, setMatches] = useState<Record<string, string>>({}) // { left: right }
   const [checked, setChecked] = useState(false)
   const [allCorrect, setAllCorrect] = useState(false)
+  const [correctPairs, setCorrectPairs] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const { playCorrect, playWrong, playClick } = useGameSounds()
 
@@ -135,6 +136,13 @@ export default function MatchingQuestionScreen({
       const result = await onAnswer(pairs)
       const correct = Boolean(result.is_correct)
       setAllCorrect(correct)
+      if (Array.isArray(result.correct_answer)) {
+        setCorrectPairs(
+          result.correct_answer.map((p: any) => `${String(p?.left ?? "").trim()} → ${String(p?.right ?? "").trim()}`)
+        )
+      } else {
+        setCorrectPairs([])
+      }
       setChecked(true)
 
       if (correct) {
@@ -291,7 +299,7 @@ export default function MatchingQuestionScreen({
                 🎉 All pairs matched correctly! You're a star! ⭐
               </div>
             ) : (
-              <WrongAnswerNotice className="mt-4 sm:mt-6" />
+              <WrongAnswerNotice className="mt-4 sm:mt-6" correctAnswer={correctPairs} />
             )
           )}
 

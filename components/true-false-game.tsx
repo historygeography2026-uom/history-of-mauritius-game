@@ -244,7 +244,10 @@ export default function TrueFalseGame({
               )}
             </div>
           ) : (
-            <WrongAnswerNotice />
+            <WrongAnswerNotice
+              correctAnswer={question.isTrue ? "True" : "False"}
+              acceptedVariantsNote={question.explanation || undefined}
+            />
           )}
 
           <Button

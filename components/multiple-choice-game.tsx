@@ -257,10 +257,10 @@ export default function MultipleChoiceGame({
               disabled={showResult}
               className={`h-auto w-full justify-start p-2.5 text-left text-sm font-black transition-all rounded-2xl ${
                 showResult
-                  ? selectedAnswer === index && isCorrect
+                  ? index === question.correctAnswer
                     ? "bg-gradient-to-r from-green-500 to-emerald-600 text-white border-4 border-green-300 shadow-xl ring-4 ring-green-300 scale-[1.02]"
                     : selectedAnswer === index
-                      ? "bg-gradient-to-r from-red-500 to-rose-600 text-white border-4 border-red-300 ring-4 ring-red-300"
+                      ? "bg-gradient-to-r from-red-500 to-rose-600 text-white border-4 border-red-300 ring-4 ring-rose-300"
                       : "bg-slate-300 text-slate-500 opacity-40 grayscale"
                   : defaultTheme
               }`}
@@ -282,7 +282,7 @@ export default function MultipleChoiceGame({
               {question.funFact && <p className="text-xs text-card-foreground">{question.funFact}</p>}
             </div>
           ) : (
-            <WrongAnswerNotice />
+            <WrongAnswerNotice correctAnswer={question.options[question.correctAnswer]} />
           )}
 
           <Button

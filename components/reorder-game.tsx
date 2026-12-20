@@ -299,7 +299,10 @@ export default function ReorderGame({
               <p className="text-2xl md:text-3xl font-bold text-card-foreground">🎉 Perfect Timeline!</p>
             </div>
           ) : (
-            <WrongAnswerNotice />
+            <WrongAnswerNotice
+              correctAnswer={correctOrder.map((c) => (c.year ? `${c.year}: ${c.event}` : c.event))}
+              isOrdered
+            />
           )}
 
           <Button

@@ -309,7 +309,12 @@ export default function FillInBlanksGame({
               <p className="text-2xl md:text-3xl font-bold text-card-foreground mb-1">🎉 Correct!</p>
             </div>
           ) : (
-            <WrongAnswerNotice />
+            <WrongAnswerNotice
+              correctAnswer={correctAnswer}
+              acceptedVariantsNote={
+                acceptedAnswers.length > 1 ? `Also accepted: ${acceptedAnswers.slice(1).join(" | ")}` : undefined
+              }
+            />
           )}
 
           <Button

@@ -19,7 +19,8 @@ export type QuestionType = "mcq" | "matching" | "fill" | "reorder" | "truefalse"
 
 export interface CheckResult {
   is_correct: boolean
-  correct_answer: any // returned to student for learning
+  correct_answer: any // returned to student after submitting for immediate learning feedback
+  accepted_answers?: string[] // for fill-in-the-blank multi-variant hints
 }
 
 /**
@@ -154,6 +155,7 @@ function checkFill(answerData: any, studentAnswer: any): CheckResult {
   return {
     is_correct: isCorrect,
     correct_answer: acceptedAnswers[0] != null ? acceptedAnswers[0] : null,
+    accepted_answers: acceptedAnswers,
   }
 }
 
@@ -164,14 +166,16 @@ function checkFill(answerData: any, studentAnswer: any): CheckResult {
  */
 function checkReorder(answerData: any, studentAnswer: any): CheckResult {
   const items: Array<{ text: any; correct_position: number }> = answerData?.items || []
-  const correctOrder = [...items]
-    .sort((a, b) => (Number(a?.correct_position) || 0) - (Number(b?.correct_position) || 0))
-    .map((i) => String(i?.text ?? "").trim().toLowerCase())
+  const sortedItems = [...items].sort(
+    (a, b) => (Number(a?.correct_position) || 0) - (Number(b?.correct_position) || 0)
+  )
+  const correctOrderDisplay = sortedItems.map((i) => String(i?.text ?? "").trim()).filter(Boolean)
+  const correctOrder = correctOrderDisplay.map((t) => t.toLowerCase())
 
   if (!Array.isArray(studentAnswer)) {
     return {
       is_correct: false,
-      correct_answer: correctOrder,
+      correct_answer: correctOrderDisplay,
     }
   }
 
@@ -183,7 +187,7 @@ function checkReorder(answerData: any, studentAnswer: any): CheckResult {
 
   return {
     is_correct: isCorrect,
-    correct_answer: correctOrder,
+    correct_answer: correctOrderDisplay,
   }
 }
 

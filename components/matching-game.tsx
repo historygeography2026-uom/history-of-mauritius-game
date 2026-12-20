@@ -340,11 +340,20 @@ export default function MatchingGame({
           </div>
         </div>
 
-        {/* Incorrect match notice & skipped state (answers revealed at end of quiz) */}
+        {/* Incorrect match notice & skipped state (answers shown immediately when skipped and at end of quiz) */}
         {!gaveUp && feedback.show && !feedback.correct && (
-          <WrongAnswerNotice className="mt-4" />
+          <WrongAnswerNotice
+            className="mt-4"
+            subtitle="Match all pairs, or click Skip Question to see the matches now."
+          />
         )}
-        {gaveUp && <WrongAnswerNotice className="mt-4" />}
+        {gaveUp && (
+          <WrongAnswerNotice
+            className="mt-4"
+            title="Question skipped."
+            correctAnswer={matchPairs.map((p) => `${String(p.left || "").trim()} → ${String(p.right || "").trim()}`)}
+          />
+        )}
 
         {/* Action Controls */}
         <div className="mt-4 flex items-center justify-between pt-3 border-t border-slate-200">
