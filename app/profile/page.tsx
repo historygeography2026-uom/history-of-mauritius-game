@@ -183,7 +183,6 @@ function ProfileContent() {
         redirectTo="/profile"
         title="your Student Profile"
         disabled={Boolean(session?.user?.disabled)}
-        pending={isWelcome}
       />
     )
   }

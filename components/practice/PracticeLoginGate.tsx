@@ -54,8 +54,8 @@ export default function PracticeLoginGate({
                 </p>
               ) : (
                 <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-medium">
-                  Your account is currently not active — it may be{" "}
-                  <span className="font-bold text-slate-900">awaiting approval</span> or its{" "}
+                  Your account is currently not active — it may have been{" "}
+                  <span className="font-bold text-slate-900">disabled by an administrator</span> or its{" "}
                   <span className="font-bold text-slate-900">access period has ended</span>, so{" "}
                   <span className="font-bold text-slate-900">{title}</span> is temporarily unavailable.
                 </p>

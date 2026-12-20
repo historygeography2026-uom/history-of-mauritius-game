@@ -41,9 +41,8 @@ export async function setSetting(key: string, value: string): Promise<void> {
 }
 
 /**
- * New student registrations always start Inactive / Pending until an admin
- * manually approves & enables them in Admin User Management.
+ * New user registrations start active immediately upon sign-up / verification.
  */
 export async function newUsersRequireApproval(): Promise<boolean> {
-  return true
+  return false
 }

@@ -152,7 +152,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // active_until: omitted => default 31 Dec of current year; null/"" => No expiry; otherwise YYYY-MM-DD
+    // active_until: omitted => default 5 years from today; null/"" => No expiry; otherwise YYYY-MM-DD
     let activeUntil: string | null = getDefaultActiveUntil()
     if ("active_until" in body) {
       if (body.active_until === null || body.active_until === "") {
@@ -280,7 +280,7 @@ export async function PATCH(request: NextRequest) {
         explicitActiveUntil !== undefined ? explicitActiveUntil : currentRow.active_until ?? null
 
       // When re-enabling an already-expired account without specifying a new date,
-      // automatically roll Access Until forward to 31 Dec of the current Mauritius year.
+      // automatically roll Access Until forward using the default 5-year validity period.
       let autoExtended = false
       if (hasIsActive && nextIsActive && explicitActiveUntil === undefined && isAccessExpired(nextActiveUntil)) {
         nextActiveUntil = getDefaultActiveUntil()

@@ -20,12 +20,34 @@ export function getTodayMauritius(now: Date = new Date()): string {
   }).format(now)
 }
 
+export const DEFAULT_ACCESS_YEARS = 5
+
 /**
- * Default account access expiry date: 31 December of the current Mauritius year.
+ * Add calendar months to a YYYY-MM-DD date string, clamping day-of-month
+ * (for example, 2024-02-29 + 60 months -> 2029-02-28).
+ */
+export function addMonthsIso(isoDate: string, months: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number)
+  const targetZeroMonth = m - 1 + months
+  const targetYear = y + Math.floor(targetZeroMonth / 12)
+  const targetMonth = ((targetZeroMonth % 12) + 12) % 12
+  const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate()
+  const clampedDay = Math.min(d, lastDayOfTargetMonth)
+  return new Date(Date.UTC(targetYear, targetMonth, clampedDay)).toISOString().slice(0, 10)
+}
+
+/**
+ * Add whole calendar years to a YYYY-MM-DD date string with leap-day clamping.
+ */
+export function addYearsIso(isoDate: string, years: number): string {
+  return addMonthsIso(isoDate, years * 12)
+}
+
+/**
+ * Default account access expiry date: 5 years from today in Mauritius timezone.
  */
 export function getDefaultActiveUntil(now: Date = new Date()): string {
-  const year = getTodayMauritius(now).slice(0, 4)
-  return `${year}-12-31`
+  return addYearsIso(getTodayMauritius(now), DEFAULT_ACCESS_YEARS)
 }
 
 /**

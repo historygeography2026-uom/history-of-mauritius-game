@@ -12,6 +12,7 @@ import { ArrowLeft, Plus, Trash2, RefreshCw, UserPlus, Search, X, ArrowUp, Arrow
 import Link from "next/link"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { GRADE_OPTIONS, VALID_GRADES, formatGradeLabel, parseGrade } from "@/lib/grades"
+import { DEFAULT_ACCESS_YEARS, addMonthsIso, addYearsIso } from "@/lib/account-access"
 
 interface AdminUser {
   id: number
@@ -41,24 +42,16 @@ function getTodayMauritiusClient(): string {
   }
 }
 
-function addMonthsIso(isoDate: string, months: number): string {
-  const [y, m, d] = isoDate.split("-").map(Number)
-  const totalMonths = m - 1 + months
-  const targetYear = y + Math.floor(totalMonths / 12)
-  const targetMonth = ((totalMonths % 12) + 12) % 12
-  const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate()
-  const clampedDay = Math.min(d, maxDay)
-  return `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`
-}
-
 function getAccessPresets(todayMu: string) {
   const currentYear = Number(todayMu.slice(0, 4))
   return {
-    endOfYear: `${currentYear}-12-31`,
-    nextYear: `${currentYear + 1}-12-31`,
+    plus5y: addYearsIso(todayMu, DEFAULT_ACCESS_YEARS),
+    plus1y: addYearsIso(todayMu, 1),
     plus1m: addMonthsIso(todayMu, 1),
     plus3m: addMonthsIso(todayMu, 3),
     plus6m: addMonthsIso(todayMu, 6),
+    endOfYear: `${currentYear}-12-31`,
+    nextYear: `${currentYear + 1}-12-31`,
     currentYear,
   }
 }
@@ -170,7 +163,7 @@ export default function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState("")
   const [isCreating, setIsCreating] = useState(false)
   const [newGrade, setNewGrade] = useState("")
-  const [newActiveUntil, setNewActiveUntil] = useState<string>(presets.endOfYear)
+  const [newActiveUntil, setNewActiveUntil] = useState<string>(presets.plus5y)
   const [searchQuery, setSearchQuery] = useState("")
   const [searchUnlocked, setSearchUnlocked] = useState(false)
   const [gradeFilter, setGradeFilter] = useState<string>("all")
@@ -238,32 +231,52 @@ export default function ResetPasswordPage() {
 
   const getPresetValue = (iso: string | null) => {
     if (!iso) return "none"
+    if (iso === presets.plus5y) return "plus5y"
+    if (iso === presets.plus1y) return "plus1y"
+    if (iso === presets.plus6m) return "plus6m"
+    if (iso === presets.plus3m) return "plus3m"
+    if (iso === presets.plus1m) return "plus1m"
     if (iso === presets.endOfYear) return "endOfYear"
     if (iso === presets.nextYear) return "nextYear"
-    if (iso === presets.plus1m) return "plus1m"
-    if (iso === presets.plus3m) return "plus3m"
-    if (iso === presets.plus6m) return "plus6m"
     return "custom"
   }
 
   const resolvePresetDate = (presetKey: string, currentIso: string | null): string => {
     switch (presetKey) {
+      case "plus5y":
+        return presets.plus5y
+      case "plus1y":
+        return presets.plus1y
+      case "plus6m":
+        return presets.plus6m
+      case "plus3m":
+        return presets.plus3m
+      case "plus1m":
+        return presets.plus1m
       case "endOfYear":
         return presets.endOfYear
       case "nextYear":
         return presets.nextYear
-      case "plus1m":
-        return presets.plus1m
-      case "plus3m":
-        return presets.plus3m
-      case "plus6m":
-        return presets.plus6m
       case "none":
         return ""
       default:
-        return currentIso || presets.endOfYear
+        return currentIso || presets.plus5y
     }
   }
+
+  const renderAccessPresetOptions = (showCustom: boolean) => (
+    <>
+      <option value="plus5y">+5 Years (Default)</option>
+      <option value="plus1y">+1 Year</option>
+      <option value="plus6m">+6 Months</option>
+      <option value="plus3m">+3 Months</option>
+      <option value="plus1m">+1 Month</option>
+      <option value="endOfYear">31 Dec {presets.currentYear}</option>
+      <option value="nextYear">31 Dec {presets.currentYear + 1}</option>
+      <option value="none">No expiry</option>
+      {showCustom && <option value="custom">Custom date</option>}
+    </>
+  )
 
   const handleGradeChange = (user: AdminUser, value: string) => {
     patchUser(user, { grade: value === "" ? null : value }, `Grade / role updated for ${user.email}`)
@@ -307,13 +320,7 @@ export default function ResetPasswordPage() {
           className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium"
           aria-label={`Access duration preset for ${user.email}`}
         >
-          <option value="endOfYear">31 Dec {presets.currentYear} (Default)</option>
-          <option value="nextYear">31 Dec {presets.currentYear + 1}</option>
-          <option value="plus1m">+1 Month</option>
-          <option value="plus3m">+3 Months</option>
-          <option value="plus6m">+6 Months</option>
-          <option value="none">No expiry</option>
-          {presetVal === "custom" && <option value="custom">Custom date</option>}
+          {renderAccessPresetOptions(presetVal === "custom")}
         </select>
         <input
           type="date"
@@ -355,7 +362,7 @@ export default function ResetPasswordPage() {
     const title = effectiveActive
       ? "Click to disable this account instantaneously"
       : expired
-        ? `Access ended on ${user.active_until}. Click to re-enable (extends until 31 Dec ${presets.currentYear})`
+        ? `Access ended on ${user.active_until}. Click to re-enable (extends until ${presets.plus5y})`
         : "Click to re-enable this account instantaneously"
 
     return (
@@ -567,7 +574,7 @@ export default function ResetPasswordPage() {
       setNewEmail("")
       setNewPassword("")
       setNewGrade("")
-      setNewActiveUntil(presets.endOfYear)
+      setNewActiveUntil(presets.plus5y)
       setShowAddForm(false)
       await fetchUsers()
     } catch (createError: unknown) {
@@ -870,13 +877,7 @@ export default function ResetPasswordPage() {
                         }}
                         className="h-9 rounded-md border border-input bg-white px-2 text-xs font-medium"
                       >
-                        <option value="endOfYear">31 Dec {presets.currentYear} (Default)</option>
-                        <option value="nextYear">31 Dec {presets.currentYear + 1}</option>
-                        <option value="plus1m">+1 Month</option>
-                        <option value="plus3m">+3 Months</option>
-                        <option value="plus6m">+6 Months</option>
-                        <option value="none">No expiry</option>
-                        {getPresetValue(newActiveUntil || null) === "custom" && <option value="custom">Custom date</option>}
+                        {renderAccessPresetOptions(getPresetValue(newActiveUntil || null) === "custom")}
                       </select>
                       <input
                         id="new-active-until"

@@ -64,7 +64,7 @@ const ACCOUNT_STATUS_REFRESH_MS = 60 * 1000
 function PostgresAdapter(client: any): Adapter {
   return {
     createUser: async (user: any) => {
-      // New student Google sign-ups always start inactive until manually approved by an admin;
+      // New Google sign-ups start active immediately with a default 5-year access period;
       // protected admin emails are always active with no expiry.
       await ensureSchema()
       const admin = isAdminEmail(user.email)
