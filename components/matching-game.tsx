@@ -102,7 +102,7 @@ export default function MatchingGame({
     setGaveUp(true)
     setFeedback({ show: false, correct: false })
     setMascotMood("encouraging")
-    setMascotMessage("You can review the matches at the end.")
+    setMascotMessage("Your answer is not correct. The correct answer will be provided at the end of the quiz.")
   }
 
   // Instant evaluation function when both sides are picked
@@ -151,7 +151,6 @@ export default function MatchingGame({
         setWrongMatch(false)
         setSelectedLeft(null)
         setSelectedRight(null)
-        setFeedback({ show: false, correct: false })
       }, 350)
       pendingTimeoutsRef.current.push(wrongTimer)
     }
@@ -341,14 +340,11 @@ export default function MatchingGame({
           </div>
         </div>
 
-        {/* Skipped state (answers revealed at end of quiz) */}
-        {gaveUp && (
-          <WrongAnswerNotice
-            className="mt-4"
-            title="Question skipped."
-            subtitle="The correct matches will be provided at the end of the quiz."
-          />
+        {/* Incorrect match notice & skipped state (answers revealed at end of quiz) */}
+        {!gaveUp && feedback.show && !feedback.correct && (
+          <WrongAnswerNotice className="mt-4" />
         )}
+        {gaveUp && <WrongAnswerNotice className="mt-4" />}
 
         {/* Action Controls */}
         <div className="mt-4 flex items-center justify-between pt-3 border-t border-slate-200">

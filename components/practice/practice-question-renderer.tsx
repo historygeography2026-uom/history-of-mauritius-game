@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { CheckCircle, XCircle } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { DodoMascot } from "./dodo-mascot"
+import { WrongAnswerNotice } from "@/components/quiz/WrongAnswerNotice"
 
 /**
  * Practice Question Renderer
@@ -371,20 +372,14 @@ export default function PracticeQuestionRenderer({
 
       {/* Feedback banner */}
       {isAnswered && (
-        <Card
-          className={`p-5 border-0 shadow-md text-center ${
-            feedback?.is_correct
-              ? "bg-gradient-to-r from-green-50 to-emerald-50 border-green-200"
-              : "bg-gradient-to-r from-orange-50 to-amber-50 border-amber-200"
-          }`}
-        >
-          <div className="text-4xl mb-2">
-            {feedback?.is_correct ? "🎉" : "💪"}
-          </div>
-          <p className={`text-lg font-bold ${feedback?.is_correct ? "text-green-700" : "text-amber-700"}`}>
-            {feedback?.is_correct ? "Correct! Great job!" : "Not quite — keep practicing!"}
-          </p>
-        </Card>
+        feedback?.is_correct ? (
+          <Card className="p-5 border-0 shadow-md text-center bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+            <div className="text-4xl mb-2">🎉</div>
+            <p className="text-lg font-bold text-green-700">Correct! Great job!</p>
+          </Card>
+        ) : (
+          <WrongAnswerNotice />
+        )
       )}
 
       {/* Action buttons */}

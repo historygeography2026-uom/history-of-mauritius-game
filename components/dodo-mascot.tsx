@@ -252,7 +252,7 @@ export function DodoMascot({
 export const DODO_MESSAGES = {
   welcome: ["Let's learn about Mauritius! 🌴", "Ready for an adventure? 🎮", "Hello, explorer! 👋"],
   correct: ["Amazing job! 🌟", "You're so smart! 🧠", "Fantastic! 🎉", "Brilliant! ✨", "Woohoo! 🙌"],
-  wrong: ["Keep trying!", "The answer will be shown at the end!", "Take your time on the next one!"],
+  wrong: ["Your answer is not correct. The correct answer will be provided at the end of the quiz."],
   thinking: ["Hmm, think carefully... 🤔", "Take your time! ⏳", "You've got this! 💫"],
   levelComplete: ["You're a Mauritius expert! 🏆", "Incredible work! 🌟", "Champion! 🥇"],
   timeWarning: ["Hurry up! ⏰", "Quick, quick! 🏃", "Time is running out! ⚡"],
