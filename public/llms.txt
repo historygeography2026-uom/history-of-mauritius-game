@@ -1,0 +1,47 @@
+# PSAC Learning Hub (grade6hg.com)
+
+> Free interactive History and Geography learning platform for Mauritian primary school pupils preparing for the Primary School Achievement Certificate (PSAC) across Grades 4, 5, and 6.
+
+## Overview
+- Website: https://www.grade6hg.com
+- Syllabus & FAQ: https://www.grade6hg.com/syllabus
+- Interactive Mauritius & Rodrigues Map: https://www.grade6hg.com/explore-map
+- Grade 5 & 6 Practice Mode: https://www.grade6hg.com/practice
+- Grade 4 History & Geography Practice: https://www.grade6hg.com/g4
+- Hall of Champions Leaderboard: https://www.grade6hg.com/leaderboard
+- Facebook Page: https://www.facebook.com/hgmauritius/
+- Cost: Free for all students, teachers, and parents in Mauritius.
+
+## Curriculum Coverage (Aligned with MIE Textbooks)
+
+### Grade 4 History & Geography (6 Units)
+- Unit 1: Working with Maps
+- Unit 2: Our Natural Environment
+- Unit 3: Weather
+- Unit 4: Locality - Past and Present
+- Unit 5: People Living in our Locality
+- Unit 6: Voyages of Discovery
+
+### Grade 5 History & Geography (5 Units)
+- Unit 1: Our Natural Environment
+- Unit 2: Discovery of Mauritius & Rodrigues
+- Unit 3: Settlement in Mauritius
+- Unit 4: Weather and Climate
+- Unit 5: Port Louis: the capital of Mauritius
+
+### Grade 6 History & Geography (5 Units)
+- Unit 1: Land Use
+- Unit 2: People in the island in the past
+- Unit 3: Natural Hazards
+- Unit 4: Celebrating Independence
+- Unit 5: Our Heritage
+
+## Key Features
+- **Game Mode:** Three progressive difficulty levels (Level 1 Easy, Level 2 Medium, Level 3 Hard) across History, Geography, and Combined History & Geography, requiring a 70% pass score to advance.
+- **Practice Mode:** Adaptive unit-by-unit revision that brings missed questions back first, supports 5 interactive question types (Multiple Choice, True/False, Fill-in-the-Blank, Matching Pairs, and Reorder), and displays a full Quiz Answer Review at the end of every session.
+- **Interactive Explore Map:** Visual exploration of Mauritius and Rodrigues districts, rivers, mountains, reservoirs, and historical/cultural sites (including Port Louis, Le Morne Brabant, Aapravasi Ghat, Pamplemousses Botanical Garden, Chamarel, and Grand Bassin).
+
+## Institutional Credits
+- Developed at the University of Mauritius by Abdallah Peerally and Sameerchand Pudaruth.
+- Supported by the Higher Education Commission (HEC) of Mauritius under award number INT-2025-00135.
+- Uses Grades 4, 5, and 6 History and Geography textbooks with permission from the Mauritius Institute of Education (MIE).
