@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Award, CheckCircle2, RotateCcw, Target, User } from "lucide-react"
-import { getMasteryMilestone, type UnitProgress } from "@/lib/practice-progress-types"
+import { getMasteryMilestone, isUnitPassed, UNIT_PASS_PERCENTAGE, type UnitProgress } from "@/lib/practice-progress-types"
 
 export function PracticeProgressSummary({
   unitIds,
@@ -22,7 +22,7 @@ export function PracticeProgressSummary({
   const correctAttempts = rows.reduce((s, r) => s + (r.correct_attempts || 0), 0)
   const toReview = rows.reduce((s, r) => s + (r.to_review || 0), 0)
   const sessions = rows.reduce((s, r) => s + (r.sessions_completed || 0), 0)
-  const unitsMastered = rows.filter((r) => r.completion_pct >= 90).length
+  const unitsMastered = rows.filter((r) => isUnitPassed(r.completion_pct, r.total_questions)).length
 
   const completionPct = totalQuestions > 0 ? Math.round((100 * mastered) / totalQuestions) : 0
   const accuracyPct = attempts > 0 ? Math.round((100 * correctAttempts) / attempts) : 0
@@ -71,7 +71,7 @@ export function PracticeProgressSummary({
             <CheckCircle2 className="h-4 w-4" />
             {unitsMastered}/{rows.length}
           </div>
-          <div className="text-[11px] font-bold text-sky-800/70">Units Mastered</div>
+          <div className="text-[11px] font-bold text-sky-800/70">Units Passed ({UNIT_PASS_PERCENTAGE}%+)</div>
         </div>
         <div className="rounded-2xl bg-purple-50 border border-purple-100 px-3 py-2">
           <div className="text-purple-700 font-extrabold text-base sm:text-lg">{sessions}</div>

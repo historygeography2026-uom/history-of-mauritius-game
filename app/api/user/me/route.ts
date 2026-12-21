@@ -2,6 +2,7 @@ import { pool } from "@/lib/db"
 import { NextResponse } from "next/server"
 import { getActiveStudent } from "@/lib/session-user"
 import { ensureSchema, parseGrade } from "@/lib/schema"
+import { isUnitPassed } from "@/lib/practice-progress-types"
 
 /**
  * GET /api/user/me — Full personal profile & learning portfolio for the logged-in student.
@@ -140,7 +141,7 @@ export async function GET() {
     const totalSessions = visibleSummaryUnits.reduce((s, u) => s + u.sessions_completed, 0)
     const masteredQuestions = visibleSummaryUnits.reduce((s, u) => s + u.mastered, 0)
     const toReview = visibleSummaryUnits.reduce((s, u) => s + u.to_review, 0)
-    const unitsMastered = visibleSummaryUnits.filter((u) => u.total_questions > 0 && u.completion_pct >= 90).length
+    const unitsMastered = visibleSummaryUnits.filter((u) => isUnitPassed(u.completion_pct, u.total_questions)).length
 
     // Merge user_progress (authoritative completion & stars) with legacy leaderboard rows
     const mergedProgressMap = new Map<

@@ -2,7 +2,8 @@
 "use client"
 
 import Link from "next/link"
-import { Home, PartyPopper, RotateCcw, Star, BarChart3 } from "lucide-react"
+import { Home, PartyPopper, RotateCcw, Star, BarChart3, Target } from "lucide-react"
+import { GAME_CONFIG, getRequiredCorrectToPass, hasPassedLevel } from "@/lib/game-config"
 import { formatPracticeTopicLabel } from "@/lib/practice-topics"
 import { QuizAnswerReview, type QuizReviewItem } from "@/components/quiz/QuizAnswerReview"
 
@@ -27,6 +28,8 @@ export default function PracticeCompleteScreen({
 }: PracticeCompleteScreenProps) {
   const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 0
   const missed = Math.max(0, answered - correct)
+  const requiredCorrect = getRequiredCorrectToPass(answered)
+  const passed = answered > 0 && hasPassedLevel(correct, answered)
   const topicLabel = formatPracticeTopicLabel(unit)
 
   return (
@@ -34,23 +37,56 @@ export default function PracticeCompleteScreen({
       <div className="mx-auto w-full max-w-3xl">
         <section
           aria-labelledby="complete-heading"
-          className="mx-auto w-full max-w-xl rounded-3xl bg-white p-6 sm:p-8 text-center shadow-lg ring-2 ring-sky-200"
+          className={`mx-auto w-full max-w-xl rounded-3xl bg-white p-6 sm:p-8 text-center shadow-lg ring-2 ${
+            passed ? "ring-emerald-200" : "ring-amber-200"
+          }`}
         >
-          <div className="mx-auto mb-3 sm:mb-5 flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-amber-200 text-amber-600 shadow-sm">
-            <PartyPopper className="h-8 w-8 sm:h-10 sm:w-10" aria-hidden="true" />
+          <div
+            className={`mx-auto mb-3 sm:mb-5 flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full shadow-sm ${
+              passed ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-600"
+            }`}
+          >
+            {passed ? (
+              <PartyPopper className="h-8 w-8 sm:h-10 sm:w-10" aria-hidden="true" />
+            ) : (
+              <Target className="h-8 w-8 sm:h-10 sm:w-10" aria-hidden="true" />
+            )}
           </div>
 
-          <div className="mb-2 sm:mb-4 flex items-center justify-center gap-1 text-amber-500" aria-hidden="true">
-            <Star className="h-5 w-5 sm:h-6 sm:w-6 fill-current" />
-            <Star className="h-7 w-7 sm:h-8 sm:w-8 fill-current" />
-            <Star className="h-5 w-5 sm:h-6 sm:w-6 fill-current" />
+          <div
+            className={`mb-2 sm:mb-4 flex items-center justify-center gap-1 ${
+              passed ? "text-amber-500" : "text-slate-300"
+            }`}
+            aria-hidden="true"
+          >
+            <Star className={`h-5 w-5 sm:h-6 sm:w-6 ${passed ? "fill-current" : ""}`} />
+            <Star className={`h-7 w-7 sm:h-8 sm:w-8 ${passed ? "fill-current" : ""}`} />
+            <Star className={`h-5 w-5 sm:h-6 sm:w-6 ${passed ? "fill-current" : ""}`} />
           </div>
 
           <h1 id="complete-heading" className="text-balance text-2xl sm:text-3xl font-extrabold text-gray-900">
-            You did it! 🎉
+            {passed ? "You passed! 🎉" : "Keep Practising! 💪"}
           </h1>
           <p className="mt-2 text-pretty text-sm sm:text-base leading-relaxed text-gray-600">
-            You finished practicing <span className="font-bold text-gray-900">{topicLabel}</span>.
+            {passed ? (
+              <>
+                Well done! You passed <span className="font-bold text-gray-900">{topicLabel}</span> with{" "}
+                <span className="font-bold text-emerald-700">{accuracy}%</span>.
+              </>
+            ) : answered > 0 ? (
+              <>
+                You finished <span className="font-bold text-gray-900">{topicLabel}</span> with{" "}
+                <span className="font-bold text-amber-700">{correct}/{answered} ({accuracy}%)</span>. Score at least{" "}
+                <span className="font-bold text-gray-900">
+                  {requiredCorrect}/{answered} ({GAME_CONFIG.PASSING_PERCENTAGE}%)
+                </span>{" "}
+                to pass this module!
+              </>
+            ) : (
+              <>
+                You finished practicing <span className="font-bold text-gray-900">{topicLabel}</span>.
+              </>
+            )}
           </p>
 
           {answered > 0 && (

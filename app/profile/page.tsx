@@ -26,6 +26,7 @@ import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
 import { getMasteryMilestone, type UnitProgress } from "@/lib/practice-progress-types"
 import { GRADE_OPTIONS, formatGradeLabel, parseGrade, toStudentGradeNumber } from "@/lib/grades"
 import { formatPracticeTopicLabel } from "@/lib/practice-topics"
+import { hasPassedLevel } from "@/lib/game-config"
 
 interface ProfilePayload {
   profile: {
@@ -507,6 +508,7 @@ function ProfileContent() {
             <div className="divide-y divide-slate-100">
               {practice.recent_sessions.map((s) => {
                 const pct = s.answered > 0 ? Math.round((100 * s.correct) / s.answered) : 0
+                const sessionPassed = s.answered > 0 && hasPassedLevel(s.correct, s.answered)
                 return (
                   <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                     <div>
@@ -522,8 +524,14 @@ function ProfileContent() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-sky-50 border border-sky-200 px-3 py-0.5 text-xs font-extrabold text-sky-800">
-                        {s.correct}/{s.answered} ({pct}%)
+                      <span
+                        className={`rounded-full border px-3 py-0.5 text-xs font-extrabold ${
+                          sessionPassed
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                            : "bg-amber-50 border-amber-200 text-amber-800"
+                        }`}
+                      >
+                        {s.correct}/{s.answered} ({pct}%) {s.answered > 0 ? (sessionPassed ? "✓ Passed" : "• Retry") : ""}
                       </span>
                       <span className="text-[11px] font-semibold uppercase text-slate-400">
                         {s.exit_reason || "in progress"}

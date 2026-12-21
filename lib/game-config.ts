@@ -42,10 +42,10 @@ export const GAME_CONFIG = {
   TIME_BONUS_MAX_PERCENT: 50,
 
   /**
-   * Minimum percentage of questions answered correctly required to pass a level
-   * and unlock the next difficulty level.
+   * Minimum percentage of questions answered correctly required to pass any
+   * Game Mode level or Practice module.
    */
-  PASSING_PERCENTAGE: 50,
+  PASSING_PERCENTAGE: 70,
 }
 
 /**
