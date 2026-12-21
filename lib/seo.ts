@@ -84,7 +84,12 @@ export function buildHomeStructuredData() {
         "@id": `${SITE_URL}/#organization`,
         name: SITE_NAME,
         url: SITE_URL,
-        logo: `${SITE_URL}/icon.svg`,
+        logo: {
+          "@type": "ImageObject",
+          url: `${SITE_URL}/icon-192x192.png`,
+          width: 192,
+          height: 192,
+        },
         sameAs: ["https://www.facebook.com/hgmauritius/"],
         areaServed: {
           "@type": "Country",
