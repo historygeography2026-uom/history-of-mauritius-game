@@ -1,10 +1,10 @@
 # PSAC Learning Hub (grade6hg.com)
 
-> Free interactive History and Geography learning platform for Mauritian primary school pupils preparing for the Primary School Achievement Certificate (PSAC) across Grades 4, 5, and 6.
+> Free gamified History and Geography learning platform for primary school students in Mauritius and Rodrigues preparing for the Primary School Achievement Certificate (PSAC) across Grades 4, 5, and 6.
 
 ## Overview
 - Website: https://www.grade6hg.com
-- Syllabus & FAQ: https://www.grade6hg.com/syllabus
+- Full Curriculum & FAQ: https://www.grade6hg.com/syllabus
 - Interactive Mauritius & Rodrigues Map: https://www.grade6hg.com/explore-map
 - Grade 5 & 6 Practice Mode: https://www.grade6hg.com/practice
 - Grade 4 History & Geography Practice: https://www.grade6hg.com/g4
@@ -12,36 +12,38 @@
 - Facebook Page: https://www.facebook.com/hgmauritius/
 - Cost: Free for all students, teachers, and parents in Mauritius.
 
-## Curriculum Coverage (Aligned with MIE Textbooks)
+## Curriculum Study Guides (16 MIE-Aligned History & Geography Units)
 
 ### Grade 4 History & Geography (6 Units)
-- Unit 1: Working with Maps
-- Unit 2: Our Natural Environment
-- Unit 3: Weather
-- Unit 4: Locality - Past and Present
-- Unit 5: People Living in our Locality
-- Unit 6: Voyages of Discovery
+- Unit 1: Working with Maps — https://www.grade6hg.com/syllabus/grade-4-working-with-maps
+- Unit 2: Our Natural Environment — https://www.grade6hg.com/syllabus/grade-4-our-natural-environment
+- Unit 3: Weather — https://www.grade6hg.com/syllabus/grade-4-weather
+- Unit 4: Locality - Past and Present — https://www.grade6hg.com/syllabus/grade-4-locality-past-and-present
+- Unit 5: People Living in our Locality — https://www.grade6hg.com/syllabus/grade-4-people-living-in-our-locality
+- Unit 6: Voyages of Discovery — https://www.grade6hg.com/syllabus/grade-4-voyages-of-discovery
 
 ### Grade 5 History & Geography (5 Units)
-- Unit 1: Our Natural Environment
-- Unit 2: Discovery of Mauritius & Rodrigues
-- Unit 3: Settlement in Mauritius
-- Unit 4: Weather and Climate
-- Unit 5: Port Louis: the capital of Mauritius
+- Unit 1: Our Natural Environment — https://www.grade6hg.com/syllabus/grade-5-our-natural-environment
+- Unit 2: Discovery of Mauritius & Rodrigues — https://www.grade6hg.com/syllabus/grade-5-discovery-of-mauritius-and-rodrigues
+- Unit 3: Settlement in Mauritius — https://www.grade6hg.com/syllabus/grade-5-settlement-in-mauritius
+- Unit 4: Weather and Climate — https://www.grade6hg.com/syllabus/grade-5-weather-and-climate
+- Unit 5: Port Louis: the capital of Mauritius — https://www.grade6hg.com/syllabus/grade-5-port-louis-capital-of-mauritius
 
-### Grade 6 History & Geography (5 Units)
-- Unit 1: Land Use
-- Unit 2: People in the island in the past
-- Unit 3: Natural Hazards
-- Unit 4: Celebrating Independence
-- Unit 5: Our Heritage
+### Grade 6 History & Geography — PSAC (5 Units)
+- Unit 1: Land Use — https://www.grade6hg.com/syllabus/grade-6-land-use
+- Unit 2: People in the island in the past — https://www.grade6hg.com/syllabus/grade-6-people-in-the-island-in-the-past
+- Unit 3: Natural Hazards — https://www.grade6hg.com/syllabus/grade-6-natural-hazards
+- Unit 4: Celebrating Independence — https://www.grade6hg.com/syllabus/grade-6-celebrating-independence
+- Unit 5: Our Heritage — https://www.grade6hg.com/syllabus/grade-6-our-heritage
 
-## Key Features
+## Core PSAC Competencies & Features
 - **Game Mode:** Three progressive difficulty levels (Level 1 Easy, Level 2 Medium, Level 3 Hard) across History, Geography, and Combined History & Geography, requiring a 70% pass score to advance.
-- **Practice Mode:** Adaptive unit-by-unit revision that brings missed questions back first, supports 5 interactive question types (Multiple Choice, True/False, Fill-in-the-Blank, Matching Pairs, and Reorder), and displays a full Quiz Answer Review at the end of every session.
-- **Interactive Explore Map:** Visual exploration of Mauritius and Rodrigues districts, rivers, mountains, reservoirs, and historical/cultural sites (including Port Louis, Le Morne Brabant, Aapravasi Ghat, Pamplemousses Botanical Garden, Chamarel, and Grand Bassin).
+- **Adaptive Practice Mode:** Missed questions reappear first in the next session across five interactive formats (Multiple Choice, True/False, Fill-in-the-Blank, Matching Pairs, Chronological Ordering) with a full end-of-quiz answer review.
+- **Interactive Mauritius & Rodrigues Map:** Covers all 9 districts of Mauritius (Black River, Flacq, Grand Port, Moka, Pamplemousses, Plaines Wilhems, Port Louis, Rivière du Rempart, Savanne), mountains and craters (Piton de la Petite Rivière Noire, Pieter Both, Le Pouce, Le Morne Brabant, Trou aux Cerfs, Grand Bassin), major rivers and reservoirs (Grande Rivière Sud-Est, Mare aux Vacoas, Midlands Dam, Bagatelle Dam), and Rodrigues landmarks (Port Mathurin, Mont Limon, Caverne Patate, François Leguat Reserve, Île aux Cocos).
+- **Target Assessment Alignment:** Supports Mauritius's Nine-Year Continuous Basic Education (9YS) National Curriculum Framework and addresses key Primary School Achievement Certificate (PSAC) History & Geography skills (map reading, timelines, national symbols, cultural heritage, cyclones, and environmental sustainability).
 
-## Institutional Credits
+## Institutional & Research Credits
+- Research Title: "A Gamification platform for Subject-Specific Learning at Primary Level for History and Geography in Mauritius"
 - Developed at the University of Mauritius by Abdallah Peerally and Sameerchand Pudaruth.
 - Supported by the Higher Education Commission (HEC) of Mauritius under award number INT-2025-00135.
 - Uses Grades 4, 5, and 6 History and Geography textbooks with permission from the Mauritius Institute of Education (MIE).

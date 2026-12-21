@@ -10,6 +10,7 @@ import { useSession, signOut } from "next-auth/react"
 import { ProgressMap, clearStoredProgress } from "@/components/progress-map"
 import { DodoMascot } from "@/components/dodo-mascot"
 import { DodoIcon } from "@/components/ui/dodo-icon"
+import { ShareBar } from "@/components/share-bar"
 import { formatGradeShort, toStudentGradeNumber } from "@/lib/grades"
 
 export const dynamic = 'force-dynamic'
@@ -346,6 +347,7 @@ export default function SubjectSelection() {
                 Interactive Mauritius &amp; Rodrigues Map
               </Link>
             </div>
+            <ShareBar path="/" compact />
             <div className="mt-5 text-sm text-card-foreground/80 font-medium italic space-y-2">
               <p>This learning platform was developed at the University of Mauritius by Abdallah Peerally and Sameerchand Pudaruth.</p>
               <p>This work is supported by the Higher Education Commission (HEC) of Mauritius under the award number INT-2025-00135.</p>

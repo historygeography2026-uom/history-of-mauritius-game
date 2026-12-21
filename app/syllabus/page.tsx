@@ -1,58 +1,57 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowLeft, BookOpen, Compass, Gamepad2, GraduationCap, HelpCircle, MapPin } from "lucide-react"
-import { PRACTICE_TOPIC_TITLES } from "@/lib/practice-topics"
+import { ArrowLeft, BookOpen, Compass, Gamepad2, GraduationCap, HelpCircle, MapPin, Target } from "lucide-react"
+import { SYLLABUS_UNITS } from "@/lib/syllabus-data"
 import { PSAC_FAQ_ITEMS, SITE_URL, buildFaqStructuredData } from "@/lib/seo"
+import { ShareBar } from "@/components/share-bar"
 
 export const metadata: Metadata = {
   title: "PSAC History & Geography Syllabus (Grades 4, 5 & 6) — Mauritius",
   description:
-    "Complete overview of all 16 MIE-aligned History and Geography units for Mauritius Grades 4, 5, and 6 on PSAC Learning Hub, including interactive quizzes, Mauritius & Rodrigues map exploration, and FAQs.",
+    "Complete study guide for all 16 MIE-aligned History and Geography units across Mauritius Grades 4, 5, and 6 on PSAC Learning Hub, covering MES exam skills, Mauritius & Rodrigues map geography, and interactive revision quizzes.",
   alternates: {
     canonical: "/syllabus",
   },
   openGraph: {
     title: "PSAC History & Geography Syllabus (Grades 4, 5 & 6) — Mauritius",
     description:
-      "Explore all 16 MIE-aligned History & Geography units for Mauritius PSAC primary students across Grades 4, 5, and 6.",
+      "Explore all 16 MIE-aligned History & Geography revision units for Mauritius PSAC primary pupils across Grades 4, 5, and 6.",
     url: `${SITE_URL}/syllabus`,
   },
 }
 
-const GRADE_CURRICULA = [
+const GRADE_SECTIONS = [
   {
-    grade: "Grade 4 History & Geography",
+    grade: 4 as const,
+    heading: "Grade 4 History & Geography",
     href: "/g4",
     cta: "Practise Grade 4 Units",
     badge: "6 MIE Units",
     accent: "border-emerald-300 bg-emerald-50/70",
-    units: [11, 12, 13, 14, 15, 16].map((unitNo, idx) => ({
-      label: `Unit ${idx + 1}`,
-      title: PRACTICE_TOPIC_TITLES[unitNo],
-    })),
   },
   {
-    grade: "Grade 5 History & Geography",
+    grade: 5 as const,
+    heading: "Grade 5 History & Geography",
     href: "/practice",
     cta: "Practise Grade 5 Units",
     badge: "5 MIE Units",
     accent: "border-sky-300 bg-sky-50/70",
-    units: [1, 2, 3, 4, 5].map((unitNo) => ({
-      label: `Unit ${unitNo}`,
-      title: PRACTICE_TOPIC_TITLES[unitNo],
-    })),
   },
   {
-    grade: "Grade 6 History & Geography (PSAC)",
+    grade: 6 as const,
+    heading: "Grade 6 History & Geography (PSAC)",
     href: "/practice",
     cta: "Practise Grade 6 Units",
     badge: "5 MIE Units",
     accent: "border-amber-300 bg-amber-50/70",
-    units: [6, 7, 8, 9, 10].map((unitNo, idx) => ({
-      label: `Unit ${idx + 1}`,
-      title: PRACTICE_TOPIC_TITLES[unitNo],
-    })),
   },
+]
+
+const PSAC_COMPETENCY_AREAS = [
+  "Map-reading skills: compass directions, map keys, scale, districts, mountains, rivers, and reservoirs of Mauritius and Rodrigues.",
+  "Mauritian historical timelines: Voyages of Discovery, Dutch arrival (1598) and settlement (1638), French period (Isle de France), British takeover (1810), abolition of slavery (1835), indentured labourers, Independence (12 March 1968), and Republic Day (12 March 1992).",
+  "National symbols and civic heritage: the four colours of the Mauritian Flag, the Coat of Arms, and UNESCO World Heritage sites (Aapravasi Ghat and Le Morne Brabant).",
+  "Weather, climate, and natural hazards: South-East Trade Winds, relief rainfall, tropical cyclones, warning classes, flash floods, and environmental sustainability.",
 ]
 
 export default function SyllabusPage() {
@@ -95,51 +94,78 @@ export default function SyllabusPage() {
         <header className="rounded-3xl border-2 border-sky-200 bg-white/95 p-6 sm:p-8 shadow-md">
           <div className="inline-flex items-center gap-2 rounded-full bg-sky-100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-sky-800">
             <GraduationCap className="h-4 w-4" />
-            Mauritius Primary Curriculum • Grades 4, 5 &amp; 6
+            Mauritius Primary Curriculum (9YS / NCF) • Grades 4, 5 &amp; 6
           </div>
           <h1 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
             PSAC History &amp; Geography Curriculum Guide
           </h1>
           <p className="mt-3 text-base sm:text-lg leading-relaxed text-slate-700">
-            PSAC Learning Hub (<strong>grade6hg.com</strong>) helps primary school pupils in Mauritius revise
-            History and Geography across Grades 4, 5, and 6 through gamified quizzes, adaptive unit practice,
-            and an interactive map of Mauritius and Rodrigues. Every unit below aligns with the official
-            Mauritius Institute of Education (MIE) textbooks.
+            PSAC Learning Hub (<strong>grade6hg.com</strong>) is a free gamified learning portal for primary school
+            students in Mauritius and Rodrigues preparing for the Primary School Achievement Certificate (PSAC)
+            History and Geography assessment. Click any unit below to view its key topics, Mauritian exam terms,
+            and start interactive MIE-aligned revision quizzes.
           </p>
+          <ShareBar path="/syllabus" title="Free Mauritius PSAC History & Geography Syllabus & Quizzes (Grades 4, 5 & 6)" />
         </header>
 
         <section aria-labelledby="units-heading" className="space-y-4">
           <h2 id="units-heading" className="font-display text-2xl font-extrabold text-slate-900">
-            Units Covered Across Grades 4, 5 &amp; 6
+            All 16 MIE History &amp; Geography Units (Click a Unit to Read Key Topics)
           </h2>
           <div className="grid gap-6 md:grid-cols-3">
-            {GRADE_CURRICULA.map((group) => (
-              <article
-                key={group.grade}
-                className={`flex flex-col justify-between rounded-3xl border-2 p-6 shadow-sm bg-white/95 ${group.accent}`}
-              >
-                <div>
-                  <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-extrabold text-slate-700 shadow-xs">
-                    {group.badge}
-                  </span>
-                  <h3 className="mt-3 font-display text-xl font-extrabold text-slate-900">{group.grade}</h3>
-                  <ol className="mt-4 space-y-2 text-sm text-slate-800">
-                    {group.units.map((u) => (
-                      <li key={u.label} className="rounded-xl bg-white/90 px-3 py-2 shadow-xs">
-                        <span className="font-extrabold text-slate-900">{u.label}:</span> {u.title}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-                <Link
-                  href={group.href}
-                  className="mt-5 inline-flex items-center justify-center rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+            {GRADE_SECTIONS.map((group) => {
+              const units = SYLLABUS_UNITS.filter((u) => u.grade === group.grade)
+              return (
+                <article
+                  key={group.grade}
+                  className={`flex flex-col justify-between rounded-3xl border-2 p-6 shadow-sm bg-white/95 ${group.accent}`}
                 >
-                  {group.cta} →
-                </Link>
-              </article>
-            ))}
+                  <div>
+                    <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-extrabold text-slate-700 shadow-xs">
+                      {group.badge}
+                    </span>
+                    <h3 className="mt-3 font-display text-xl font-extrabold text-slate-900">{group.heading}</h3>
+                    <ol className="mt-4 space-y-2 text-sm text-slate-800">
+                      {units.map((u) => (
+                        <li key={u.slug}>
+                          <Link
+                            href={`/syllabus/${u.slug}`}
+                            className="block rounded-xl bg-white/90 px-3 py-2.5 shadow-xs transition-colors hover:bg-sky-50 hover:text-sky-900"
+                          >
+                            <span className="font-extrabold text-slate-900">Unit {u.gradeUnitNo}:</span> {u.title} →
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                  <Link
+                    href={group.href}
+                    className="mt-5 inline-flex items-center justify-center rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+                  >
+                    {group.cta} →
+                  </Link>
+                </article>
+              )
+            })}
           </div>
+        </section>
+
+        <section aria-labelledby="skills-heading" className="rounded-3xl border border-slate-200 bg-white/95 p-6 sm:p-8 shadow-sm space-y-4">
+          <h2 id="skills-heading" className="flex items-center gap-2 font-display text-2xl font-extrabold text-slate-900">
+            <Target className="h-6 w-6 text-emerald-600" />
+            Core PSAC History &amp; Geography Exam Skills Practised
+          </h2>
+          <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+            Designed around primary assessment competencies highlighted in Mauritius Examinations Syndicate (MES)
+            reports and the National Curriculum Framework:
+          </p>
+          <ul className="grid gap-3 md:grid-cols-2 text-sm text-slate-800">
+            {PSAC_COMPETENCY_AREAS.map((item) => (
+              <li key={item} className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 leading-relaxed">
+                {item}
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section aria-labelledby="modes-heading" className="grid gap-6 md:grid-cols-2">
@@ -149,11 +175,10 @@ export default function SyllabusPage() {
               Game Mode &amp; Adaptive Practice Mode
             </h2>
             <p className="mt-2 text-sm sm:text-base leading-relaxed text-slate-700">
-              In <strong>Game Mode</strong>, students challenge themselves across History, Geography, and Combined
-              subjects in three progressive difficulty tiers (Level 1 Easy, Level 2 Medium, Level 3 Hard), requiring
-              at least 70% correct answers to unlock the next level. In <strong>Practice Mode</strong>, missed
-              questions automatically reappear first in the next session, and a complete Quiz Answer Review shows
-              every answer at the end.
+              In <strong>Game Mode</strong>, pupils progress through three difficulty tiers (Level 1 Easy, Level 2
+              Medium, Level 3 Hard) across History, Geography, and Combined streams, requiring 70% correct answers to
+              unlock the next level. In <strong>Practice Mode</strong>, missed questions reappear first in the next
+              session, backed by five interactive question types and a complete Quiz Answer Review.
             </p>
           </div>
           <div className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-sm">
@@ -163,7 +188,7 @@ export default function SyllabusPage() {
             </h2>
             <p className="mt-2 text-sm sm:text-base leading-relaxed text-slate-700">
               Explore all nine districts of Mauritius, mountain ranges (Piton de la Petite Rivière Noire, Pieter Both,
-              Le Pouce, Le Morne Brabant), major rivers and reservoirs (Grand River South East, Mare aux Vacoas,
+              Le Pouce, Le Morne Brabant), major rivers and reservoirs (Grande Rivière Sud-Est, Mare aux Vacoas,
               Midlands Dam), Port Louis, Aapravasi Ghat, Pamplemousses Botanical Garden, and Rodrigues landmarks such
               as Port Mathurin, Mont Limon, and François Leguat Reserve.
             </p>
