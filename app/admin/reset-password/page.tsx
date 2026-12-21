@@ -633,26 +633,36 @@ export default function ResetPasswordPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
   const paginatedUsers = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
 
+  const escapeCsvCell = (value: unknown): string => {
+    let text = String(value ?? "")
+    // Neutralize Excel/Sheets CSV formula injection (=, +, -, @, tab, CR)
+    if (/^[=+\-@\t\r]/.test(text)) {
+      text = `'${text}`
+    }
+    return `"${text.replace(/"/g, '""')}"`
+  }
+
   const handleExportCSV = () => {
     const headers = ["Name", "Email", "Grade", "Status", "Access Until", "Created At", "Last Seen"]
-    const rows = filtered.map(u => [
-      `"${(u.name || "").replace(/"/g, '""')}"`,
-      `"${(u.email || "").replace(/"/g, '""')}"`,
-      formatGradeLabel(u.grade),
-      isUserEffectivelyActive(u) ? "Active" : u.is_active && isUserExpired(u) ? "Expired" : "Disabled",
-      u.active_until || "No expiry",
-      `"${formatDateTime(u.created_at)}"`,
-      `"${formatLastSeen(u.last_seen)}"`
+    const rows = filtered.map((u) => [
+      escapeCsvCell(u.name || ""),
+      escapeCsvCell(u.email || ""),
+      escapeCsvCell(formatGradeLabel(u.grade)),
+      escapeCsvCell(isUserEffectivelyActive(u) ? "Active" : u.is_active && isUserExpired(u) ? "Expired" : "Disabled"),
+      escapeCsvCell(u.active_until || "No expiry"),
+      escapeCsvCell(formatDateTime(u.created_at)),
+      escapeCsvCell(formatLastSeen(u.last_seen)),
     ])
-    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n")
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const csvContent = "\uFEFF" + [headers.map(escapeCsvCell).join(","), ...rows.map((r) => r.join(","))].join("\r\n")
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
     const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
+    const link = document.createElement("a")
     link.href = url
-    link.setAttribute('download', `users_export_${new Date().toISOString().split('T')[0]}.csv`)
+    link.setAttribute("download", `users_export_${new Date().toISOString().split("T")[0]}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
   return (

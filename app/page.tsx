@@ -7,7 +7,7 @@ import { Sparkles, ArrowLeft, Trophy, LogOut, Map, Clock, BookOpen, LogIn } from
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useSession, signOut } from "next-auth/react"
-import { ProgressMap } from "@/components/progress-map"
+import { ProgressMap, clearStoredProgress } from "@/components/progress-map"
 import { DodoMascot } from "@/components/dodo-mascot"
 import { DodoIcon } from "@/components/ui/dodo-icon"
 import { formatGradeShort, toStudentGradeNumber } from "@/lib/grades"
@@ -41,6 +41,7 @@ export default function SubjectSelection() {
   }, [session])
 
   const handleLogout = async () => {
+    clearStoredProgress()
     await signOut({ callbackUrl: "/" })
   }
 
@@ -78,9 +79,9 @@ export default function SubjectSelection() {
   ]
 
   const levels = [
-    { id: 3, title: "Level 3", difficulty: "Hard", icon: "⭐⭐⭐", emoji: "🦁", color: "from-red-400 to-rose-500", border: "border-red-400" },
-    { id: 2, title: "Level 2", difficulty: "Medium", icon: "⭐⭐", emoji: "🦊", color: "from-amber-400 to-orange-500", border: "border-amber-400" },
     { id: 1, title: "Level 1", difficulty: "Easy", icon: "🌟", emoji: "🐣", color: "from-green-400 to-emerald-500", border: "border-green-400" },
+    { id: 2, title: "Level 2", difficulty: "Medium", icon: "⭐⭐", emoji: "🦊", color: "from-amber-400 to-orange-500", border: "border-amber-400" },
+    { id: 3, title: "Level 3", difficulty: "Hard", icon: "⭐⭐⭐", emoji: "🦁", color: "from-red-400 to-rose-500", border: "border-red-400" },
   ]
 
   if (selectedSubject) {

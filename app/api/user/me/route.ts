@@ -16,7 +16,7 @@ export async function GET() {
 
     const studentIdText = String(student.id)
 
-    const [userRes, lbProgressRes, lbSummaryRes, practiceUnitsRes, recentSessionsRes] = await Promise.all([
+    const [userRes, userProgressRes, lbProgressRes, lbSummaryRes, practiceUnitsRes, recentSessionsRes] = await Promise.all([
       pool.query(
         `SELECT id, name, email, image, grade,
                 TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, created_at
@@ -24,10 +24,27 @@ export async function GET() {
         [student.id]
       ),
       pool.query(
+        `SELECT LOWER(subject_name) AS subject_name,
+                level_number::int AS level_number,
+                COALESCE(stars_earned, 0)::int AS stars_earned,
+                COALESCE(is_completed, false) AS is_completed,
+                COALESCE(best_score, 0)::int AS best_score,
+                last_attempted_at
+         FROM public.user_progress
+         WHERE user_id = $1
+         ORDER BY LOWER(subject_name), level_number`,
+        [student.id]
+      ).catch(() => ({ rows: [] as any[] })),
+      pool.query(
         `SELECT LOWER(s.name) AS subject_name,
                 l.level_number::int AS level_number,
                 COALESCE(MAX(lb.stars_earned), 0)::int AS stars_earned,
-                BOOL_OR(NOT COALESCE(lb.timed_out, false) AND COALESCE(lb.stars_earned, 0) > 0) AS is_completed,
+                BOOL_OR(
+                  NOT COALESCE(lb.timed_out, false)
+                  AND COALESCE(lb.total_questions, 0) > 0
+                  AND COALESCE(lb.questions_completed, 0) >= lb.total_questions
+                  AND COALESCE(lb.stars_earned, 0) > 0
+                ) AS legacy_completed,
                 COALESCE(MAX(lb.total_points), 0)::int AS best_score,
                 MAX(lb.created_at) AS last_attempted_at
          FROM leaderboard lb
@@ -92,7 +109,7 @@ export async function GET() {
          FROM practice_sessions ps
          JOIN practice_units pu ON ps.unit_id = pu.id
          LEFT JOIN practice_attempts pa ON pa.session_id = ps.id
-         WHERE ps.student_id = $1
+         WHERE ps.student_id = $1 AND pu.unit_no <= 16
          GROUP BY ps.id, pu.unit_no, pu.unit_name
          ORDER BY ps.started_at DESC
          LIMIT 10`,
@@ -116,14 +133,59 @@ export async function GET() {
       completion_pct: r.total_questions > 0 ? Math.round((100 * r.mastered) / r.total_questions) : 0,
     }))
 
-    const totalAttempts = units.reduce((s, u) => s + u.attempts, 0)
-    const correctAttempts = units.reduce((s, u) => s + u.correct_attempts, 0)
-    const totalSessions = units.reduce((s, u) => s + u.sessions_completed, 0)
-    const masteredQuestions = units.reduce((s, u) => s + u.mastered, 0)
-    const toReview = units.reduce((s, u) => s + u.to_review, 0)
-    const unitsMastered = units.filter((u) => u.total_questions > 0 && u.completion_pct >= 90).length
+    // Keep headline practice KPIs aligned with the History & Geography units shown on /profile (units 1-16)
+    const visibleSummaryUnits = units.filter((u) => Number(u.unit_no) <= 16)
+    const totalAttempts = visibleSummaryUnits.reduce((s, u) => s + u.attempts, 0)
+    const correctAttempts = visibleSummaryUnits.reduce((s, u) => s + u.correct_attempts, 0)
+    const totalSessions = visibleSummaryUnits.reduce((s, u) => s + u.sessions_completed, 0)
+    const masteredQuestions = visibleSummaryUnits.reduce((s, u) => s + u.mastered, 0)
+    const toReview = visibleSummaryUnits.reduce((s, u) => s + u.to_review, 0)
+    const unitsMastered = visibleSummaryUnits.filter((u) => u.total_questions > 0 && u.completion_pct >= 90).length
 
-    const effectiveGameProgress = lbProgressRes.rows
+    // Merge user_progress (authoritative completion & stars) with legacy leaderboard rows
+    const mergedProgressMap = new Map<
+      string,
+      {
+        subject_name: string
+        level_number: number
+        stars_earned: number
+        is_completed: boolean
+        best_score: number
+        last_attempted_at: string | null
+      }
+    >()
+
+    for (const row of lbProgressRes.rows) {
+      const key = `${row.subject_name}:${row.level_number}`
+      mergedProgressMap.set(key, {
+        subject_name: row.subject_name,
+        level_number: Number(row.level_number),
+        stars_earned: Number(row.stars_earned) || 0,
+        is_completed: Boolean(row.legacy_completed),
+        best_score: Number(row.best_score) || 0,
+        last_attempted_at: row.last_attempted_at ?? null,
+      })
+    }
+
+    for (const row of userProgressRes.rows) {
+      const key = `${row.subject_name}:${row.level_number}`
+      const existing = mergedProgressMap.get(key)
+      mergedProgressMap.set(key, {
+        subject_name: row.subject_name,
+        level_number: Number(row.level_number),
+        stars_earned: Math.max(Number(row.stars_earned) || 0, existing?.stars_earned || 0),
+        // Authoritative completion from user_progress so Profile, Adventure Map, and Game Mode always match
+        is_completed: Boolean(row.is_completed),
+        best_score: Math.max(existing?.best_score || 0, Number(row.best_score) || 0),
+        last_attempted_at: row.last_attempted_at || existing?.last_attempted_at || null,
+      })
+    }
+
+    const effectiveGameProgress = Array.from(mergedProgressMap.values()).sort((a, b) =>
+      a.subject_name === b.subject_name
+        ? a.level_number - b.level_number
+        : a.subject_name.localeCompare(b.subject_name)
+    )
 
     const totalStars = effectiveGameProgress.reduce((s, r) => s + (Number(r.stars_earned) || 0), 0)
     const levelsCompleted = effectiveGameProgress.filter((r) => r.is_completed).length

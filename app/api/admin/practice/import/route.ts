@@ -3,10 +3,16 @@ import { pool } from "@/lib/db"
 import { verifyAdminToken } from "@/lib/admin-auth"
 import { splitFillAnswers } from "@/lib/fill-answers"
 import { invalidatePracticeUnitsCache } from "@/lib/practice-units-cache"
+import {
+  VALID_QUESTION_TYPES,
+  normalizeQuestionType,
+  parseStrictBooleanAnswer,
+  validateAnswerData,
+} from "@/lib/question-validation"
 
 function isAllowedImportedImageUrl(url: string): boolean {
   const trimmed = url.trim()
-  return trimmed === "" || trimmed.startsWith("/api/images/") || trimmed.startsWith("http")
+  return trimmed === "" || trimmed.startsWith("/api/images/") || /^https?:\/\//i.test(trimmed)
 }
 
 interface PracticeImportQuestion {
@@ -116,10 +122,9 @@ function buildAnswerData(q: PracticeImportQuestion): any {
     }
     return { items }
   } else if (type === "truefalse" || type === "tf" || type === "boolean") {
-    const rawVal = String(q.isTrue || q.answer || q.correctAnswer || "").trim().toLowerCase()
-    const isTrue = rawVal === "true" || rawVal === "t" || rawVal === "1" || rawVal === "yes" || rawVal === "vrai"
+    const parsedBool = parseStrictBooleanAnswer(q.isTrue ?? q.answer ?? q.correctAnswer)
     return {
-      correct_answer: isTrue,
+      correct_answer: parsedBool,
       explanation: "",
     }
   }
@@ -164,15 +169,14 @@ export async function POST(req: NextRequest) {
       unitStats[uKey].success++
     }
 
-    const VALID_TYPES = ["mcq", "matching", "fill", "reorder", "truefalse"]
-
-    for (const q of questions) {
-      const rowNum = questions.indexOf(q) + 2
+    for (let idx = 0; idx < questions.length; idx++) {
+      const q = questions[idx]
+      const rowNum = idx + 2
       const questionPreview = String(q.question || "").substring(0, 40) || "[Empty Question]"
 
       try {
-        // Resolve unit number
-        let unitNum: number = 1
+        // Resolve unit number strictly — reject missing or out-of-range units instead of clamping to Unit 1
+        let unitNum: number | null = null
         const rawUnitVal = q.unit ?? (q as any).Unit ?? (q as any).unitno ?? (q as any).unit_no ?? (q as any)["Unit No"] ?? (q as any)["Unit Number"] ?? (q as any).theme
         if (rawUnitVal !== undefined && rawUnitVal !== null && String(rawUnitVal).trim() !== "") {
           const rawUnit = String(rawUnitVal).trim()
@@ -192,46 +196,49 @@ export async function POST(req: NextRequest) {
             unitNum = 5 + parseInt(g6Match[1], 10)
           } else if (g5Match) {
             unitNum = parseInt(g5Match[1], 10)
+          } else if (/^-?\d+$/.test(rawUnit)) {
+            const parsed = parseInt(rawUnit, 10)
+            unitNum = isSci && parsed >= 1 && parsed <= 8 ? 16 + parsed : parsed
           } else {
-            const numMatch = rawUnit.match(/\d+/)
+            const numMatch = rawUnit.match(/-?\d+/)
             if (numMatch) {
               const parsed = parseInt(numMatch[0], 10)
-              if (isSci && parsed >= 1 && parsed <= 8) {
-                unitNum = 16 + parsed
-              } else {
-                unitNum = parsed
-              }
+              unitNum = isSci && parsed >= 1 && parsed <= 8 ? 16 + parsed : parsed
             }
           }
-        } else if (q.level !== undefined && q.level !== null) {
-          const lvl = parseInt(String(q.level).replace(/\D/g, ""), 10) || 1
-          const subj = String(q.subject || "").toLowerCase()
-          if (subj.includes("sci")) {
-            unitNum = 16 + Math.min(Math.max(lvl, 1), 8)
-          } else if (subj.includes("geo")) {
-            unitNum = Math.min(2 + lvl, 5)
-          } else {
-            unitNum = Math.min(lvl, 5)
+        } else if (q.level !== undefined && q.level !== null && String(q.level).trim() !== "") {
+          const lvl = parseInt(String(q.level).replace(/\D/g, ""), 10)
+          if (Number.isInteger(lvl) && lvl >= 1) {
+            const subj = String(q.subject || "").toLowerCase()
+            if (subj.includes("sci")) {
+              unitNum = 16 + Math.min(Math.max(lvl, 1), 8)
+            } else if (subj.includes("geo")) {
+              unitNum = Math.min(2 + lvl, 5)
+            } else {
+              unitNum = Math.min(lvl, 5)
+            }
           }
         }
 
-        if (unitNum < 1 || unitNum > 24) {
-          unitNum = 1
+        if (unitNum === null || !Number.isInteger(unitNum) || unitNum < 1 || unitNum > 24) {
+          const errMsg = createErrorMessage(
+            rowNum,
+            questionPreview,
+            "unit",
+            `Unit "${rawUnitVal ?? ""}" is invalid`,
+            "Enter a valid unit number between 1 and 24 (e.g. 1-10 for Grade 5-6, 11-16 for Grade 4 H&G, 17-24 for Grade 4 Science)."
+          )
+          errors.push(errMsg)
+          addUnitError(null, errMsg)
+          errorCount++
+          continue
         }
 
-        // Query database for unit ID
-        let unitResult = await pool.query(
+        // Query database for unit ID by exact unit_no
+        const unitResult = await pool.query(
           "SELECT id FROM practice_units WHERE unit_no = $1 LIMIT 1",
           [unitNum]
         )
-
-        // Fallback: If not matched by unit_no, try by ID or unit_name
-        if (unitResult.rows.length === 0) {
-          unitResult = await pool.query(
-            "SELECT id FROM practice_units WHERE id = $1 OR unit_name ILIKE $2 LIMIT 1",
-            [unitNum, `%Unit ${unitNum}%`]
-          )
-        }
 
         if (unitResult.rows.length === 0) {
           const errMsg = createErrorMessage(
@@ -249,21 +256,15 @@ export async function POST(req: NextRequest) {
 
         const unitId = unitResult.rows[0].id
 
-        // Validate and normalize type
-        let rawType = String(q.type || "").trim().toLowerCase().replace(/[-_\s]+/g, "")
-        if (rawType === "multiplechoice" || rawType === "choice") rawType = "mcq"
-        if (rawType === "match" || rawType === "pairs") rawType = "matching"
-        if (rawType === "fillintheblanks" || rawType === "fillin" || rawType === "blank") rawType = "fill"
-        if (rawType === "ordering" || rawType === "order" || rawType === "sequence") rawType = "reorder"
-        if (rawType === "tf" || rawType === "boolean") rawType = "truefalse"
-
-        if (!VALID_TYPES.includes(rawType)) {
+        // Validate and normalize type strictly
+        const rawType = normalizeQuestionType(q.type)
+        if (!rawType) {
           const errMsg = createErrorMessage(
             rowNum,
             questionPreview,
             "type",
             `Type "${q.type}" is not recognized`,
-            `Must be one of: ${VALID_TYPES.join(", ")}`
+            `Must be one of: ${VALID_QUESTION_TYPES.join(", ")}`
           )
           errors.push(errMsg)
           addUnitError(unitNum, errMsg)
@@ -282,9 +283,36 @@ export async function POST(req: NextRequest) {
 
         // Validate imageUrl
         const imageUrl = String(q.imageUrl || "").trim()
+        if (imageUrl && !isAllowedImportedImageUrl(imageUrl)) {
+          const errMsg = createErrorMessage(
+            rowNum,
+            questionPreview,
+            "imageUrl",
+            `Image URL "${imageUrl}" is not allowed`,
+            "Use an uploaded /api/images/... path, an http(s):// image URL, or leave imageUrl empty."
+          )
+          errors.push(errMsg)
+          addUnitError(unitNum, errMsg)
+          errorCount++
+          continue
+        }
 
-        // Build answer_data
+        // Build & validate answer_data before inserting
         const answerData = buildAnswerData({ ...q, type: rawType })
+        const answerValidationError = validateAnswerData(rawType, answerData)
+        if (answerValidationError) {
+          const errMsg = createErrorMessage(
+            rowNum,
+            questionPreview,
+            `${rawType}_answers`,
+            answerValidationError,
+            "Check that all answer columns for this question type are filled in properly."
+          )
+          errors.push(errMsg)
+          addUnitError(unitNum, errMsg)
+          errorCount++
+          continue
+        }
 
         // Insert question into database
         await pool.query(

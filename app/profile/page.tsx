@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label"
 import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
 import { getMasteryMilestone, type UnitProgress } from "@/lib/practice-progress-types"
 import { GRADE_OPTIONS, formatGradeLabel, parseGrade, toStudentGradeNumber } from "@/lib/grades"
+import { formatPracticeTopicLabel } from "@/lib/practice-topics"
 
 interface ProfilePayload {
   profile: {
@@ -461,8 +462,8 @@ function ProfileContent() {
                 <div key={u.unit_id} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-bold text-sm text-slate-900 truncate" title={u.unit_name}>
-                        {u.unit_name}
+                      <p className="font-bold text-sm text-slate-900 truncate" title={formatPracticeTopicLabel(u)}>
+                        {formatPracticeTopicLabel(u)}
                       </p>
                       <p className="text-[11px] text-slate-500">
                         {u.mastered} / {u.total_questions} mastered • {u.sessions_completed} session{u.sessions_completed === 1 ? "" : "s"}
@@ -509,7 +510,7 @@ function ProfileContent() {
                 return (
                   <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                     <div>
-                      <p className="font-bold text-slate-800">{s.unit_name}</p>
+                      <p className="font-bold text-slate-800">{formatPracticeTopicLabel(s)}</p>
                       <p className="text-xs text-slate-500">
                         {new Date(s.started_at).toLocaleString("en-GB", {
                           day: "2-digit",

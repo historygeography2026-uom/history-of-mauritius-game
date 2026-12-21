@@ -24,38 +24,69 @@ interface ProgressMapProps {
   onBack: () => void
 }
 
+export function getProgressStorageKey(subject: string, userId?: string | number | null): string {
+  return userId ? `progress_u${userId}_${subject}` : `progress_guest_${subject}`
+}
+
+export function clearStoredProgress(): void {
+  if (typeof window === "undefined") return
+  try {
+    const keysToRemove: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith("progress_")) {
+        keysToRemove.push(k)
+      }
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k)
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
 export function ProgressMap({ subject, subjectColor, subjectIcon, onSelectLevel, onBack }: ProgressMapProps) {
-  const { data: session } = useSession()
+  const { data: session, status: sessionStatus } = useSession()
   const [levels, setLevels] = useState<LevelData[]>([])
   const [totalStars, setTotalStars] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
+    if (sessionStatus === "loading") return
+
     const loadProgress = async () => {
       setIsLoading(true)
       let progress: Record<string | number, any> = {}
+      const storageKey = getProgressStorageKey(subject, session?.user?.id)
 
-      // Try to load from database if authenticated
+      // Load from database if authenticated; fall back to user-scoped localStorage only on error
       if (session?.user?.id) {
         try {
           const response = await fetch(`/api/user/progress?subject=${subject}`)
           if (response.ok) {
             progress = await response.json()
+            try {
+              localStorage.setItem(storageKey, JSON.stringify(progress))
+            } catch {
+              // ignore quota errors
+            }
           } else {
-            // Fall back to localStorage if API fails
-            const savedProgress = localStorage.getItem(`progress_${subject}`)
+            const savedProgress = localStorage.getItem(storageKey)
             progress = savedProgress ? JSON.parse(savedProgress) : {}
           }
         } catch (error) {
           console.warn("Failed to load progress from database, using localStorage:", error)
-          // Fall back to localStorage
-          const savedProgress = localStorage.getItem(`progress_${subject}`)
-          progress = savedProgress ? JSON.parse(savedProgress) : {}
+          try {
+            const savedProgress = localStorage.getItem(storageKey)
+            progress = savedProgress ? JSON.parse(savedProgress) : {}
+          } catch {
+            progress = {}
+          }
         }
       } else {
-        // Load progress from localStorage for guest users
         try {
-          const savedProgress = localStorage.getItem(`progress_${subject}`)
+          const savedProgress = localStorage.getItem(storageKey)
           progress = savedProgress ? JSON.parse(savedProgress) : {}
         } catch (e) {
           console.warn("Corrupted localStorage progress, defaulting to empty:", e)
@@ -102,7 +133,7 @@ export function ProgressMap({ subject, subjectColor, subjectIcon, onSelectLevel,
     }
 
     loadProgress()
-  }, [subject, session?.user?.id])
+  }, [subject, session?.user?.id, sessionStatus])
 
   const getNodePosition = (index: number) => {
     // Create a winding path
@@ -227,17 +258,24 @@ export function ProgressMap({ subject, subjectColor, subjectIcon, onSelectLevel,
 
                   {/* Stars display */}
                   {level.isUnlocked && (
-                    <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 flex gap-1">
-                      {[...Array(level.maxStars)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`h-5 w-5 ${
-                            i < level.stars
-                              ? "fill-yellow-400 text-yellow-400"
-                              : "fill-gray-300 text-gray-300"
-                          }`}
-                        />
-                      ))}
+                    <div className="absolute -bottom-9 left-1/2 transform -translate-x-1/2 flex flex-col items-center gap-0.5">
+                      <div className="flex gap-1">
+                        {[...Array(level.maxStars)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`h-4 w-4 sm:h-5 sm:w-5 ${
+                              i < level.stars
+                                ? "fill-yellow-400 text-yellow-400"
+                                : "fill-gray-300 text-gray-300"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      {level.stars > 0 && (
+                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-extrabold text-amber-700 shadow-xs whitespace-nowrap">
+                          {level.stars} ⭐
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -310,31 +348,36 @@ export function ProgressMap({ subject, subjectColor, subjectIcon, onSelectLevel,
   )
 }
 
-// Helper function to save progress (both localStorage and database)
+// Helper function to save progress (both user-scoped localStorage and database)
 export async function saveProgress(subject: string, level: number, stars: number, completed: boolean, userId?: string) {
-  // Always save to localStorage for offline access
-  const key = `progress_${subject}`
+  // Save to user-scoped localStorage for offline fallback (never shared across users)
+  const key = getProgressStorageKey(subject, userId)
   let progress: any = {}
   try {
     const existing = localStorage.getItem(key)
     progress = existing ? JSON.parse(existing) : {}
-  } catch (e) {
+  } catch {
     progress = {}
   }
-  
+
   progress[level] = {
     stars: Math.max(progress[level]?.stars || 0, stars),
-    completed: progress[level]?.completed || completed,
+    completed: Boolean(progress[level]?.completed) || completed,
   }
-  
-  localStorage.setItem(key, JSON.stringify(progress))
 
-  // Also save to database if user is authenticated
+  try {
+    localStorage.setItem(key, JSON.stringify(progress))
+  } catch {
+    // ignore storage restrictions
+  }
+
+  // Save to database if user is authenticated
   if (userId) {
     try {
       await fetch("/api/user/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        keepalive: true,
         body: JSON.stringify({
           subject,
           level,
@@ -344,7 +387,6 @@ export async function saveProgress(subject: string, level: number, stars: number
       })
     } catch (error) {
       console.warn("Failed to sync progress to database:", error)
-      // Progress is still saved to localStorage, so this is not critical
     }
   }
 }

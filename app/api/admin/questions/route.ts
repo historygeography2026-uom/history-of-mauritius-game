@@ -2,12 +2,118 @@ import { pool } from "@/lib/db"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
 import { splitFillAnswers } from "@/lib/fill-answers"
+import { VALID_QUESTION_TYPES, validateAnswerData } from "@/lib/question-validation"
 
-const VALID_TYPES = ["mcq", "matching", "fill", "reorder", "truefalse"]
+const VALID_TYPES: readonly string[] = VALID_QUESTION_TYPES
 const VALID_SUBJECTS = ["history", "geography", "combined"]
 
 async function requireAdmin(request: Request): Promise<NextResponse | null> {
   return verifyAdminToken(request)
+}
+
+async function resolveAndValidateGameQuestion(body: any) {
+  const { subject, level, type, question_text, instruction, image_url, timer_seconds, answer_data } = body
+
+  if (!question_text || typeof question_text !== "string" || question_text.trim().length === 0) {
+    return { error: "question_text is required", status: 400 } as const
+  }
+
+  const cleanSubj = typeof subject === "string" ? subject.toLowerCase().trim() : ""
+  if (!VALID_SUBJECTS.includes(cleanSubj)) {
+    return { error: `Invalid subject "${subject ?? ""}". Must be one of: ${VALID_SUBJECTS.join(", ")}`, status: 400 } as const
+  }
+
+  const levelNum = Number(level)
+  if (!Number.isInteger(levelNum) || levelNum < 1 || levelNum > 3) {
+    return { error: `Invalid level "${level ?? ""}". Level must be 1, 2, or 3`, status: 400 } as const
+  }
+
+  const cleanType = typeof type === "string" ? type.toLowerCase().trim() : ""
+  if (!VALID_TYPES.includes(cleanType)) {
+    return { error: `Invalid type "${type ?? ""}". Must be one of: ${VALID_TYPES.join(", ")}`, status: 400 } as const
+  }
+
+  const normalizedAnswerData =
+    cleanType === "fill" && answer_data
+      ? { ...answer_data, answers: splitFillAnswers(answer_data.answers) }
+      : answer_data
+
+  const answerErr = validateAnswerData(cleanType, normalizedAnswerData)
+  if (answerErr) {
+    return { error: answerErr, status: 400 } as const
+  }
+
+  const [subjectResult, levelResult, typeResult] = await Promise.all([
+    pool.query("SELECT id FROM subjects WHERE LOWER(name) = $1 LIMIT 1", [cleanSubj]),
+    pool.query("SELECT id FROM levels WHERE level_number = $1 LIMIT 1", [levelNum]),
+    pool.query("SELECT id FROM question_types WHERE LOWER(name) = $1 LIMIT 1", [cleanType]),
+  ])
+
+  const subjectId = subjectResult.rows[0]?.id
+  const levelId = levelResult.rows[0]?.id
+  const typeId = typeResult.rows[0]?.id
+
+  if (!subjectId) {
+    return { error: `Subject "${cleanSubj}" was not found in the database`, status: 400 } as const
+  }
+  if (!levelId) {
+    return { error: `Level ${levelNum} was not found in the database`, status: 400 } as const
+  }
+  if (!typeId) {
+    return { error: `Question type "${cleanType}" was not found in the database`, status: 400 } as const
+  }
+
+  return {
+    data: {
+      subjectId,
+      levelId,
+      typeId,
+      cleanType,
+      questionText: question_text.trim(),
+      instruction,
+      image_url,
+      timerSeconds: Number(timer_seconds) > 0 ? Number(timer_seconds) : 30,
+      answerData: normalizedAnswerData,
+    },
+  } as const
+}
+
+async function insertGameAnswerRows(client: any, questionId: number, cleanType: string, answerData: any) {
+  if (cleanType === "mcq" && answerData?.options) {
+    for (const [index, option] of answerData.options.entries()) {
+      await client.query(
+        `INSERT INTO mcq_options (question_id, option_order, option_text, is_correct)
+         VALUES ($1, $2, $3, $4)`,
+        [questionId, index, String(option.text).trim(), Boolean(option.is_correct)]
+      )
+    }
+  } else if (cleanType === "matching" && answerData?.pairs) {
+    for (const [index, pair] of answerData.pairs.entries()) {
+      await client.query(
+        `INSERT INTO matching_pairs (question_id, pair_order, left_item, right_item)
+         VALUES ($1, $2, $3, $4)`,
+        [questionId, index, String(pair.left).trim(), String(pair.right).trim()]
+      )
+    }
+  } else if (cleanType === "fill" && answerData?.answers) {
+    for (const answer of splitFillAnswers(answerData.answers)) {
+      await client.query(`INSERT INTO fill_answers (question_id, answer_text) VALUES ($1, $2)`, [questionId, answer])
+    }
+  } else if (cleanType === "reorder" && answerData?.items) {
+    for (const [index, item] of answerData.items.entries()) {
+      await client.query(
+        `INSERT INTO reorder_items (question_id, item_order, item_text, correct_position)
+         VALUES ($1, $2, $3, $4)`,
+        [questionId, index, String(item.text).trim(), item.correct_position ?? index + 1]
+      )
+    }
+  } else if (cleanType === "truefalse" && answerData) {
+    await client.query(
+      `INSERT INTO truefalse_answers (question_id, correct_answer, explanation)
+       VALUES ($1, $2, $3)`,
+      [questionId, answerData.correct_answer, answerData.explanation || ""]
+    )
+  }
 }
 
 // GET all questions with optional pagination, filtering, search, and batched type-specific details
@@ -224,125 +330,32 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
-    const { subject, level, type, question_text, instruction, image_url, timer_seconds, answer_data } = body
-    const cleanSubj = String(subject || "history").toLowerCase().trim()
-    const cleanType = String(type || "mcq").toLowerCase().trim()
-    const levelNum = Number(level) || 1
-
-    // Validate required fields
-    if (!question_text || typeof question_text !== "string" || question_text.trim().length === 0) {
-      return NextResponse.json({ error: "question_text is required" }, { status: 400 })
-    }
-    if (!VALID_TYPES.includes(cleanType)) {
-      return NextResponse.json({ error: `Invalid type. Must be one of: ${VALID_TYPES.join(", ")}` }, { status: 400 })
-    }
-    if (!VALID_SUBJECTS.includes(cleanSubj)) {
-      return NextResponse.json({ error: `Invalid subject. Must be one of: ${VALID_SUBJECTS.join(", ")}` }, { status: 400 })
-    }
-    if (!Number.isInteger(levelNum) || levelNum < 1 || levelNum > 3) {
-      return NextResponse.json({ error: "Level must be 1, 2, or 3" }, { status: 400 })
+    const validated = await resolveAndValidateGameQuestion(body)
+    if ("error" in validated) {
+      return NextResponse.json({ error: validated.error }, { status: validated.status })
     }
 
-    // Validate answer_data per question type
-    if (cleanType === "mcq") {
-      if (!answer_data?.options || !Array.isArray(answer_data.options) || answer_data.options.length < 2) {
-        return NextResponse.json({ error: "MCQ questions require at least 2 options" }, { status: 400 })
-      }
-      const hasCorrect = answer_data.options.some((o: any) => o.is_correct)
-      if (!hasCorrect) {
-        return NextResponse.json({ error: "MCQ questions require at least one correct option" }, { status: 400 })
-      }
-      const hasEmpty = answer_data.options.some((o: any) => !o.text || typeof o.text !== "string" || o.text.trim().length === 0)
-      if (hasEmpty) {
-        return NextResponse.json({ error: "MCQ option text cannot be empty" }, { status: 400 })
-      }
-    } else if (cleanType === "fill") {
-      const cleanedFill = splitFillAnswers(answer_data?.answers)
-      if (cleanedFill.length === 0) {
-        return NextResponse.json({ error: "Fill questions require at least one answer" }, { status: 400 })
-      }
-      answer_data.answers = cleanedFill
-    } else if (cleanType === "matching") {
-      if (!answer_data?.pairs || !Array.isArray(answer_data.pairs) || answer_data.pairs.length < 2) {
-        return NextResponse.json({ error: "Matching questions require at least 2 pairs" }, { status: 400 })
-      }
-    } else if (cleanType === "reorder") {
-      if (!answer_data?.items || !Array.isArray(answer_data.items) || answer_data.items.length < 2) {
-        return NextResponse.json({ error: "Reorder questions require at least 2 items" }, { status: 400 })
-      }
-    } else if (cleanType === "truefalse") {
-      if (!answer_data || typeof answer_data.correct_answer !== "boolean") {
-        return NextResponse.json({ error: "True/False questions require a boolean correct_answer" }, { status: 400 })
-      }
-    }
+    const { subjectId, levelId, typeId, cleanType, questionText, instruction, image_url, timerSeconds, answerData } =
+      validated.data
 
-    // Get IDs from names
-    const [subjectResult, levelResult, typeResult] = await Promise.all([
-      pool.query("SELECT id FROM subjects WHERE LOWER(name) = $1", [cleanSubj]),
-      pool.query("SELECT id FROM levels WHERE level_number = $1 OR id = $1", [levelNum]),
-      pool.query("SELECT id FROM question_types WHERE LOWER(name) = $1", [cleanType]),
-    ])
-
-    const subjectId = subjectResult.rows[0]?.id || (await pool.query("SELECT id FROM subjects LIMIT 1")).rows[0]?.id
-    const levelId = levelResult.rows[0]?.id || (await pool.query("SELECT id FROM levels WHERE level_number = 1 LIMIT 1")).rows[0]?.id
-    const typeId = typeResult.rows[0]?.id || (await pool.query("SELECT id FROM question_types WHERE LOWER(name) = 'mcq' LIMIT 1")).rows[0]?.id
-
-    // Create question
-    const questionResult = await pool.query(
-      `INSERT INTO questions (subject_id, level_id, question_type_id, question_text, instruction, image_url, timer_seconds)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING *`,
-      [
-        subjectId,
-        levelId,
-        typeId,
-        question_text,
-        instruction || null,
-        image_url || null,
-        timer_seconds || 30
-      ]
-    )
-
-    const questionId = questionResult.rows[0].id
-
-    // Insert answer data based on type
-    if (cleanType === "mcq" && answer_data?.options) {
-      for (const [index, option] of answer_data.options.entries()) {
-        await pool.query(
-          `INSERT INTO mcq_options (question_id, option_order, option_text, is_correct)
-           VALUES ($1, $2, $3, $4)`,
-          [questionId, index, option.text, option.is_correct]
-        )
-      }
-    } else if (cleanType === "matching" && answer_data?.pairs) {
-      for (const [index, pair] of answer_data.pairs.entries()) {
-        await pool.query(
-          `INSERT INTO matching_pairs (question_id, pair_order, left_item, right_item)
-           VALUES ($1, $2, $3, $4)`,
-          [questionId, index, pair.left, pair.right]
-        )
-      }
-    } else if (cleanType === "fill" && answer_data?.answers) {
-      for (const answer of answer_data.answers) {
-        await pool.query(
-          `INSERT INTO fill_answers (question_id, answer_text) VALUES ($1, $2)`,
-          [questionId, answer]
-        )
-      }
-    } else if (cleanType === "reorder" && answer_data?.items) {
-      for (const [index, item] of answer_data.items.entries()) {
-        await pool.query(
-          `INSERT INTO reorder_items (question_id, item_order, item_text, correct_position)
-           VALUES ($1, $2, $3, $4)`,
-          [questionId, index, item.text, item.correct_position]
-        )
-      }
-    } else if (cleanType === "truefalse" && answer_data) {
-      await pool.query(
-        `INSERT INTO truefalse_answers (question_id, correct_answer, explanation)
-         VALUES ($1, $2, $3)`,
-        [questionId, answer_data.correct_answer, answer_data.explanation || ""]
+    const client = await pool.connect()
+    let questionId: number
+    try {
+      await client.query("BEGIN")
+      const questionResult = await client.query(
+        `INSERT INTO questions (subject_id, level_id, question_type_id, question_text, instruction, image_url, timer_seconds)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id`,
+        [subjectId, levelId, typeId, questionText, instruction || null, image_url || null, timerSeconds]
       )
+      questionId = questionResult.rows[0].id
+      await insertGameAnswerRows(client, questionId, cleanType, answerData)
+      await client.query("COMMIT")
+    } catch (txError) {
+      await client.query("ROLLBACK").catch(() => {})
+      throw txError
+    } finally {
+      client.release()
     }
 
     return NextResponse.json({ id: questionId, ...body })
@@ -359,31 +372,20 @@ export async function PUT(request: NextRequest) {
 
   try {
     const body = await request.json()
-    const { id, subject, level, type, question_text, instruction, image_url, timer_seconds, answer_data } = body
-    const cleanSubj = String(subject || "history").toLowerCase().trim()
-    const cleanLevel = Number(level) || 1
-    const cleanType = String(type || "mcq").toLowerCase().trim()
-
-    if (cleanType === "fill") {
-      const cleanedFill = splitFillAnswers(answer_data?.answers)
-      if (cleanedFill.length === 0) {
-        return NextResponse.json({ error: "Fill questions require at least one answer" }, { status: 400 })
-      }
-      answer_data.answers = cleanedFill
+    const questionId = Number(body?.id)
+    if (!Number.isInteger(questionId) || questionId <= 0) {
+      return NextResponse.json({ error: "Valid question id is required" }, { status: 400 })
     }
 
-    // Get IDs with case-insensitive search and safe fallback
-    const [subjectResult, levelResult, typeResult] = await Promise.all([
-      pool.query("SELECT id FROM subjects WHERE LOWER(name) = $1", [cleanSubj]),
-      pool.query("SELECT id FROM levels WHERE level_number = $1 OR id = $1", [cleanLevel]),
-      pool.query("SELECT id FROM question_types WHERE LOWER(name) = $1", [cleanType]),
-    ])
+    const validated = await resolveAndValidateGameQuestion(body)
+    if ("error" in validated) {
+      return NextResponse.json({ error: validated.error }, { status: validated.status })
+    }
 
-    const subjectId = subjectResult.rows[0]?.id || (await pool.query("SELECT id FROM subjects WHERE LOWER(name) LIKE $1 LIMIT 1", [`%${cleanSubj}%`])).rows[0]?.id
-    const levelId = levelResult.rows[0]?.id || (await pool.query("SELECT id FROM levels WHERE level_number = 1 LIMIT 1")).rows[0]?.id
-    const typeId = typeResult.rows[0]?.id || (await pool.query("SELECT id FROM question_types WHERE LOWER(name) = 'mcq' LIMIT 1")).rows[0]?.id
+    const { subjectId, levelId, typeId, cleanType, questionText, instruction, image_url, timerSeconds, answerData } =
+      validated.data
 
-    // Use a transaction to atomically delete old answers and insert new ones
+    // Use a transaction to atomically update question, delete old answers, and insert new ones
     const client = await pool.connect()
     try {
       await client.query("BEGIN")
@@ -391,81 +393,46 @@ export async function PUT(request: NextRequest) {
       const hasInstruction = instruction !== undefined
       const hasImageUrl = image_url !== undefined
 
-      // Update question
-      await client.query(
-        `UPDATE questions 
-         SET subject_id = $1, level_id = $2, question_type_id = $3, 
+      const updateRes = await client.query(
+        `UPDATE questions
+         SET subject_id = $1, level_id = $2, question_type_id = $3,
              question_text = $4,
              instruction = CASE WHEN $5::boolean THEN $6 ELSE instruction END,
              image_url = CASE WHEN $7::boolean THEN $8 ELSE image_url END,
              timer_seconds = $9, updated_at = NOW()
-         WHERE id = $10`,
+         WHERE id = $10
+         RETURNING id`,
         [
           subjectId,
           levelId,
           typeId,
-          question_text,
+          questionText,
           hasInstruction,
           instruction || null,
           hasImageUrl,
           image_url || null,
-          timer_seconds || 30,
-          id,
+          timerSeconds,
+          questionId,
         ]
       )
 
-      // Delete old answer data
-      await Promise.all([
-        client.query("DELETE FROM mcq_options WHERE question_id = $1", [id]),
-        client.query("DELETE FROM matching_pairs WHERE question_id = $1", [id]),
-        client.query("DELETE FROM fill_answers WHERE question_id = $1", [id]),
-        client.query("DELETE FROM reorder_items WHERE question_id = $1", [id]),
-        client.query("DELETE FROM truefalse_answers WHERE question_id = $1", [id]),
-      ])
-
-      // Insert new answer data (same as POST)
-      if (cleanType === "mcq" && answer_data?.options) {
-        for (const [index, option] of answer_data.options.entries()) {
-          await client.query(
-            `INSERT INTO mcq_options (question_id, option_order, option_text, is_correct)
-             VALUES ($1, $2, $3, $4)`,
-            [id, index, option.text, option.is_correct]
-          )
-        }
-      } else if (cleanType === "matching" && answer_data?.pairs) {
-        for (const [index, pair] of answer_data.pairs.entries()) {
-          await client.query(
-            `INSERT INTO matching_pairs (question_id, pair_order, left_item, right_item)
-             VALUES ($1, $2, $3, $4)`,
-            [id, index, pair.left, pair.right]
-          )
-        }
-      } else if (cleanType === "fill" && answer_data?.answers) {
-        for (const answer of splitFillAnswers(answer_data.answers)) {
-          await client.query(
-            `INSERT INTO fill_answers (question_id, answer_text) VALUES ($1, $2)`,
-            [id, answer]
-          )
-        }
-      } else if (cleanType === "reorder" && answer_data?.items) {
-        for (const [index, item] of answer_data.items.entries()) {
-          await client.query(
-            `INSERT INTO reorder_items (question_id, item_order, item_text, correct_position)
-             VALUES ($1, $2, $3, $4)`,
-            [id, index, item.text, item.correct_position]
-          )
-        }
-      } else if (cleanType === "truefalse" && answer_data) {
-        await client.query(
-          `INSERT INTO truefalse_answers (question_id, correct_answer, explanation)
-           VALUES ($1, $2, $3)`,
-          [id, answer_data.correct_answer, answer_data.explanation || ""]
-        )
+      if (updateRes.rows.length === 0) {
+        await client.query("ROLLBACK")
+        return NextResponse.json({ error: "Question not found" }, { status: 404 })
       }
+
+      // Delete old answer data sequentially on the transaction client
+      await client.query("DELETE FROM mcq_options WHERE question_id = $1", [questionId])
+      await client.query("DELETE FROM matching_pairs WHERE question_id = $1", [questionId])
+      await client.query("DELETE FROM fill_answers WHERE question_id = $1", [questionId])
+      await client.query("DELETE FROM reorder_items WHERE question_id = $1", [questionId])
+      await client.query("DELETE FROM truefalse_answers WHERE question_id = $1", [questionId])
+
+      await insertGameAnswerRows(client, questionId, cleanType, answerData)
 
       await client.query("COMMIT")
     } catch (txError) {
-      await client.query("ROLLBACK")
+      await client.query("ROLLBACK").catch(() => {})
       throw txError
     } finally {
       client.release()

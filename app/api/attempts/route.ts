@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const userId = String(student.id)
   const subject = searchParams.get("subject")
   const limitParam = searchParams.get("limit")
-  const limit = Math.min(Number.parseInt(limitParam || "50"), 200)
+  const limit = Math.min(Math.max(1, Number.parseInt(limitParam || "50", 10) || 50), 200)
 
   try {
     const conditions: string[] = []
@@ -27,27 +27,68 @@ export async function GET(request: Request) {
     // Filter by subject
     if (subject && subject !== "all") {
       params.push(subject)
-      conditions.push(`s.name = $${params.length}`)
+      conditions.push(`LOWER(s.name) = LOWER($${params.length})`)
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : ""
 
-    const query = `
-      SELECT 
-        lb.id, lb.player_name, lb.total_points, lb.stars_earned, lb.created_at,
-        lb.user_id, lb.questions_completed, lb.total_questions, lb.timed_out,
-        s.name as subject_name,
-        l.level_number
-      FROM leaderboard lb
-      JOIN subjects s ON lb.subject_id = s.id
-      JOIN levels l ON lb.level_id = l.id
-      ${whereClause}
-      ORDER BY lb.created_at DESC
-      LIMIT $${params.length + 1}
-    `
-    params.push(limit)
+    const upConditions: string[] = ["user_id = $1"]
+    const upParams: any[] = [student.id]
+    if (subject && subject !== "all") {
+      upParams.push(subject)
+      upConditions.push(`LOWER(subject_name) = LOWER($${upParams.length})`)
+    }
 
-    const result = await pool.query(query, params)
+    const [result, overallRes, perLevelRes, progressRes] = await Promise.all([
+      pool.query(
+        `SELECT 
+           lb.id, lb.player_name, lb.total_points, lb.stars_earned, lb.created_at,
+           lb.user_id, lb.questions_completed, lb.total_questions, lb.timed_out,
+           LOWER(s.name) as subject_name,
+           l.level_number
+         FROM leaderboard lb
+         JOIN subjects s ON lb.subject_id = s.id
+         JOIN levels l ON lb.level_id = l.id
+         ${whereClause}
+         ORDER BY lb.created_at DESC
+         LIMIT $${params.length + 1}`,
+        [...params, limit]
+      ),
+      pool.query(
+        `SELECT
+           COUNT(*)::int AS total_attempts,
+           COALESCE(MAX(lb.total_points), 0)::int AS best_score,
+           COALESCE(ROUND(AVG(lb.total_points)), 0)::int AS avg_score,
+           COUNT(*) FILTER (WHERE NOT COALESCE(lb.timed_out, false))::int AS completed_without_timeout
+         FROM leaderboard lb
+         JOIN subjects s ON lb.subject_id = s.id
+         JOIN levels l ON lb.level_id = l.id
+         ${whereClause}`,
+        params
+      ),
+      pool.query(
+        `SELECT
+           LOWER(s.name) AS subject_name,
+           l.level_number::int AS level_number,
+           COUNT(*)::int AS attempts,
+           COALESCE(MAX(lb.total_points), 0)::int AS best_score,
+           COALESCE(MAX(lb.stars_earned), 0)::int AS best_stars
+         FROM leaderboard lb
+         JOIN subjects s ON lb.subject_id = s.id
+         JOIN levels l ON lb.level_id = l.id
+         ${whereClause}
+         GROUP BY LOWER(s.name), l.level_number`,
+        params
+      ),
+      pool.query(
+        `SELECT LOWER(subject_name) AS subject_name,
+                level_number::int AS level_number,
+                COALESCE(stars_earned, 0)::int AS stars_earned
+         FROM public.user_progress
+         WHERE ${upConditions.join(" AND ")}`,
+        upParams
+      ).catch(() => ({ rows: [] as any[] })),
+    ])
 
     const attempts = result.rows.map((r) => ({
       id: r.id,
@@ -63,33 +104,45 @@ export async function GET(request: Request) {
       created_at: r.created_at,
     }))
 
-    // Calculate summary stats
-    const totalAttempts = attempts.length
-    const bestScore = attempts.length > 0 ? Math.max(...attempts.map(a => a.total_points)) : 0
-    const totalStarsEarned = attempts.reduce((sum, a) => sum + a.stars_earned, 0)
-    const avgScore = totalAttempts > 0 ? Math.round(attempts.reduce((sum, a) => sum + a.total_points, 0) / totalAttempts) : 0
-    const completedWithoutTimeout = attempts.filter(a => !a.timed_out).length
-    
-    // Per-subject stats
+    // Per-subject-level stats across ALL attempts (not capped by LIMIT) merged with user_progress stars
     const subjectStats: Record<string, { attempts: number; bestScore: number; bestStars: number }> = {}
-    for (const a of attempts) {
-      const key = `${a.subject}-L${a.level}`
-      if (!subjectStats[key]) {
-        subjectStats[key] = { attempts: 0, bestScore: 0, bestStars: 0 }
+    for (const r of perLevelRes.rows) {
+      const key = `${r.subject_name}-L${r.level_number}`
+      subjectStats[key] = {
+        attempts: Number(r.attempts) || 0,
+        bestScore: Number(r.best_score) || 0,
+        bestStars: Number(r.best_stars) || 0,
       }
-      subjectStats[key].attempts++
-      subjectStats[key].bestScore = Math.max(subjectStats[key].bestScore, a.total_points)
-      subjectStats[key].bestStars = Math.max(subjectStats[key].bestStars, a.stars_earned)
     }
+    for (const up of progressRes.rows) {
+      const key = `${up.subject_name}-L${up.level_number}`
+      const existing = subjectStats[key]
+      const upStars = Number(up.stars_earned) || 0
+      if (existing) {
+        existing.bestStars = Math.max(existing.bestStars, upStars)
+      } else if (upStars > 0) {
+        subjectStats[key] = { attempts: 0, bestScore: 0, bestStars: upStars }
+      }
+    }
+
+    const overall = overallRes.rows[0] || {
+      total_attempts: 0,
+      best_score: 0,
+      avg_score: 0,
+      completed_without_timeout: 0,
+    }
+
+    // Total Stars = sum of best stars per (subject, level), matching Profile, Adventure Map, and Game Mode
+    const totalStarsEarned = Object.values(subjectStats).reduce((sum, s) => sum + s.bestStars, 0)
 
     return NextResponse.json({
       attempts,
       summary: {
-        totalAttempts,
-        bestScore,
+        totalAttempts: Number(overall.total_attempts) || 0,
+        bestScore: Number(overall.best_score) || 0,
         totalStarsEarned,
-        avgScore,
-        completedWithoutTimeout,
+        avgScore: Number(overall.avg_score) || 0,
+        completedWithoutTimeout: Number(overall.completed_without_timeout) || 0,
         subjectStats,
       },
     })

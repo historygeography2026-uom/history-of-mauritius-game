@@ -40,4 +40,26 @@ export const GAME_CONFIG = {
    * E.g. 50 means up to 50% extra points if finished with all time left.
    */
   TIME_BONUS_MAX_PERCENT: 50,
+
+  /**
+   * Minimum percentage of questions answered correctly required to pass a level
+   * and unlock the next difficulty level.
+   */
+  PASSING_PERCENTAGE: 50,
+}
+
+/**
+ * Minimum number of correctly answered questions needed to pass a level.
+ */
+export function getRequiredCorrectToPass(totalQuestions: number): number {
+  if (totalQuestions <= 0) return 1
+  return Math.max(1, Math.ceil((totalQuestions * GAME_CONFIG.PASSING_PERCENTAGE) / 100))
+}
+
+/**
+ * Determine whether a student passed a Game Mode level.
+ */
+export function hasPassedLevel(correctQuestions: number, totalQuestions: number): boolean {
+  if (totalQuestions <= 0) return false
+  return correctQuestions >= getRequiredCorrectToPass(totalQuestions)
 }

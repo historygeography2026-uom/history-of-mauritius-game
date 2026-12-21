@@ -7,14 +7,14 @@ import { Card } from "@/components/ui/card"
 import { Trophy, Star, ArrowLeft, Clock, Zap, LogOut } from "lucide-react"
 import dynamic from "next/dynamic"
 import { useQuestions } from "@/hooks/use-questions"
-import { GAME_CONFIG } from "@/lib/game-config"
+import { GAME_CONFIG, getRequiredCorrectToPass, hasPassedLevel } from "@/lib/game-config"
 import { DodoMascot, getRandomMessage } from "@/components/dodo-mascot"
 import { SoundToggle } from "@/components/sound-toggle"
 import { useGameSounds, stopAllSounds } from "@/hooks/use-game-sounds"
 const clearAllToastsTimeouts = () => {}
 import { DodoTimer } from "@/components/dodo-timer"
 import { useAchievements } from "@/hooks/use-achievements"
-import { saveProgress } from "@/components/progress-map"
+import { saveProgress, getProgressStorageKey } from "@/components/progress-map"
 import { useSession } from "next-auth/react"
 import { getGuestToken } from "@/lib/guest-identity"
 import PracticeLoginGate from "@/components/practice/PracticeLoginGate"
@@ -69,6 +69,8 @@ const GamePage = () => {
   const [levelUnlocked, setLevelUnlocked] = useState(true) // Track if level is unlocked
   const [unlockError, setUnlockError] = useState<string | null>(null) // Error msg if level locked
   const [requiredLevel, setRequiredLevel] = useState<number | null>(null) // Highest unlocked level to complete next
+  const [subjectProgress, setSubjectProgress] = useState<Record<number, { stars: number; completed: boolean }>>({})
+  const [levelPassed, setLevelPassed] = useState(false)
   const { playLevelComplete, playStar, setMuted } = useGameSounds()
   const { recordQuestionAnswered, recordLevelCompleted, recordGameStarted } = useAchievements()
 
@@ -165,12 +167,60 @@ const GamePage = () => {
     timerPausedRef.current = timerPaused
   }, [timerPaused])
 
-  // Validate that the requested level is actually unlocked
+  // Load subject progress from DB (or user-scoped localStorage fallback) and validate level unlocks
   useEffect(() => {
+    if (sessionStatus === "loading") return
+
     const validateLevelUnlock = async () => {
       const levelNum = parseInt(level, 10)
-      
-      // Level 1 (or non-numeric fallback) is always unlocked
+      const storageKey = getProgressStorageKey(subject, session?.user?.id)
+      let progress: Record<string | number, any> = {}
+
+      if (session?.user?.id) {
+        try {
+          const response = await fetch(`/api/user/progress?subject=${subject}`)
+          if (response.ok) {
+            progress = await response.json()
+            try {
+              localStorage.setItem(storageKey, JSON.stringify(progress))
+            } catch {
+              // ignore storage errors
+            }
+          } else {
+            const savedProgress = localStorage.getItem(storageKey)
+            progress = savedProgress ? JSON.parse(savedProgress) : {}
+          }
+        } catch (error) {
+          console.warn("Failed to load progress for validation, using localStorage:", error)
+          try {
+            const savedProgress = localStorage.getItem(storageKey)
+            progress = savedProgress ? JSON.parse(savedProgress) : {}
+          } catch {
+            progress = {}
+          }
+        }
+      } else {
+        try {
+          const savedProgress = localStorage.getItem(storageKey)
+          progress = savedProgress ? JSON.parse(savedProgress) : {}
+        } catch {
+          progress = {}
+        }
+      }
+
+      const normalizedProgress: Record<number, { stars: number; completed: boolean }> = {}
+      for (const [k, v] of Object.entries(progress)) {
+        const numKey = Number(k)
+        if (Number.isInteger(numKey) && v && typeof v === "object") {
+          normalizedProgress[numKey] = {
+            stars: Number((v as any).stars) || 0,
+            completed: Boolean((v as any).completed),
+          }
+        }
+      }
+      setSubjectProgress(normalizedProgress)
+
+      // Level 1 is always unlocked
       if (!Number.isFinite(levelNum) || levelNum <= 1) {
         setLevelUnlocked(true)
         setUnlockError(null)
@@ -180,33 +230,8 @@ const GamePage = () => {
 
       // For levels 2+ check if previous level is completed
       const previousLevel = levelNum - 1
-      let progress: Record<string | number, any> = {}
+      const prevLevelCompleted = normalizedProgress[previousLevel]?.completed || false
 
-      // Try to load from database if authenticated
-      if (session?.user?.id) {
-        try {
-          const response = await fetch(`/api/user/progress?subject=${subject}`)
-          if (response.ok) {
-            progress = await response.json()
-          } else {
-            // Fall back to localStorage
-            const savedProgress = localStorage.getItem(`progress_${subject}`)
-            progress = savedProgress ? JSON.parse(savedProgress) : {}
-          }
-        } catch (error) {
-          console.warn("Failed to load progress for validation, using localStorage:", error)
-          const savedProgress = localStorage.getItem(`progress_${subject}`)
-          progress = savedProgress ? JSON.parse(savedProgress) : {}
-        }
-      } else {
-        // Load from localStorage for guest users
-        const savedProgress = localStorage.getItem(`progress_${subject}`)
-        progress = savedProgress ? JSON.parse(savedProgress) : {}
-      }
-
-      // Check if previous level is completed
-      const prevLevelCompleted = progress[previousLevel]?.completed || false
-      
       if (prevLevelCompleted) {
         setLevelUnlocked(true)
         setUnlockError(null)
@@ -215,7 +240,7 @@ const GamePage = () => {
         // Find the earliest incomplete prerequisite level (so clicking Level 3 before Level 1 jumps straight to Level 1)
         let targetLevel = 1
         for (let l = 1; l < levelNum; l++) {
-          if (!progress[l]?.completed) {
+          if (!normalizedProgress[l]?.completed) {
             targetLevel = l
             break
           }
@@ -231,7 +256,7 @@ const GamePage = () => {
     }
 
     validateLevelUnlock()
-  }, [subject, level, session?.user?.id])
+  }, [subject, level, session?.user?.id, sessionStatus])
 
   useEffect(() => {
     try {
@@ -342,6 +367,7 @@ const GamePage = () => {
       remaining -= 1
       if (remaining <= 0) {
         clearInterval(timer)
+        levelTimeLeftRef.current = 0
         if (!isUnmountingRef.current && isMountedRef.current) {
           setLevelTimeLeft(0)
           setShowTimeoutScreen(true)
@@ -424,16 +450,19 @@ const GamePage = () => {
       recordQuestionAnswered(isCorrect, currentQuestion.type)
     }
     
-    setAnsweredQuestions((prev: Record<number, GameAnsweredRecord>) => ({
-      ...prev,
-      [currentQuestionIndex]: {
-        stars: clampedStars,
-        title: currentQuestion.title || "Question",
-        type: currentQuestion.type || "unknown",
-        isCorrect,
-        studentAnswer,
-      },
-    }))
+    const nextAnswerRecord: GameAnsweredRecord = {
+      stars: clampedStars,
+      title: currentQuestion.title || "Question",
+      type: currentQuestion.type || "unknown",
+      isCorrect,
+      studentAnswer,
+    }
+    const nextAnsweredQuestions: Record<number, GameAnsweredRecord> = {
+      ...answeredQuestions,
+      [currentQuestionIndex]: nextAnswerRecord,
+    }
+
+    setAnsweredQuestions(nextAnsweredQuestions)
     setTotalStars((prev) => prev + clampedStars)
     
     // Play star sound for correct answers (ONLY if not unmounting)
@@ -458,16 +487,34 @@ const GamePage = () => {
       )
       pendingTimeoutsRef.current.push(timeout)
     } else {
-      // Level complete - trigger celebration (ONLY if not unmounting)
+      // Final question reached — require passing score to unlock the next level
       if (!isUnmountingRef.current) {
-        setShowLevelCompleteConfetti(true)
-        playLevelComplete()
-        const finalStars = totalStars + stars
-        const maxPossibleStars = mixedQuestions.length * 3 // Assuming max 3 stars per question
-        const timeRemainingPercent = (levelTimeLeftRef.current / levelInitialTimeRef.current) * 100
+        const finalStars = totalStars + clampedStars
+        const correctCount = Object.values(nextAnsweredQuestions).filter((r) => r.isCorrect).length
+        const passed = hasPassedLevel(correctCount, mixedQuestions.length)
+        const levelNum = parseInt(level, 10)
+
+        setLevelPassed(passed)
+        if (passed) {
+          setShowLevelCompleteConfetti(true)
+          playLevelComplete()
+        }
+
+        const maxPossibleStars = mixedQuestions.length * 3
+        const timeRemainingPercent = levelInitialTimeRef.current > 0
+          ? (levelTimeLeftRef.current / levelInitialTimeRef.current) * 100
+          : 0
         recordLevelCompleted(subject, finalStars, maxPossibleStars, timeRemainingPercent)
-        // Persist progress to localStorage and database
-        saveProgress(subject, parseInt(level), finalStars, true, session?.user?.id)
+
+        // Persist progress to user-scoped localStorage and database
+        saveProgress(subject, levelNum, finalStars, passed, session?.user?.id)
+        setSubjectProgress((prev) => ({
+          ...prev,
+          [levelNum]: {
+            stars: Math.max(prev[levelNum]?.stars || 0, finalStars),
+            completed: Boolean(prev[levelNum]?.completed) || passed,
+          },
+        }))
         setAllCompleted(true)
       }
       isAdvancingRef.current = false
@@ -713,18 +760,22 @@ const GamePage = () => {
   }
 
   if (allCompleted) {
-    // Calculate accumulated stars across all levels for this subject
-    const savedProgress = typeof window !== "undefined" ? localStorage.getItem(`progress_${subject}`) : null
-    const progress = savedProgress ? JSON.parse(savedProgress) : {}
-    const previousAccumulatedStars = Object.entries(progress)
-      .filter(([lvl]) => lvl !== level) // Exclude current level (will add current below)
-      .reduce((sum, [, data]: [string, any]) => sum + (data?.stars || 0), 0)
-    const currentLevelBestStars = Math.max(progress[level]?.stars || 0, totalStars)
+    // Calculate accumulated best stars across all levels for this subject from DB-backed subjectProgress
+    const levelNum = parseInt(level, 10)
+    const previousAccumulatedStars = Object.entries(subjectProgress)
+      .filter(([lvl]) => Number(lvl) !== levelNum)
+      .reduce((sum, [, data]) => sum + (data?.stars || 0), 0)
+    const currentLevelBestStars = Math.max(subjectProgress[levelNum]?.stars || 0, totalStars)
     const totalAccumulatedStars = previousAccumulatedStars + currentLevelBestStars
+
+    const correctCount = Object.values(answeredQuestions as Record<number, GameAnsweredRecord>).filter(
+      (r) => r?.isCorrect
+    ).length
+    const requiredCorrect = getRequiredCorrectToPass(mixedQuestions.length)
+    const passedRun = !levelTimedOut && levelPassed
 
     // Score breakdown for display
     const basePoints = totalStars * GAME_CONFIG.POINTS_PER_STAR
-    const levelNum = parseInt(level)
     const multiplier = GAME_CONFIG.LEVEL_MULTIPLIERS[levelNum] || 1.0
     const afterMultiplier = Math.round(basePoints * multiplier)
     const timeRemainingFraction = levelInitialTimeRef.current > 0
@@ -775,19 +826,33 @@ const GamePage = () => {
             </Button>
 
             <Card className="kid-card border-secondary/50 bg-gradient-to-br from-secondary/20 to-accent/20 p-8 text-center animate-pop-in relative overflow-visible">
-              {/* Celebrating Mascot */}
+              {/* Mascot */}
               <div className="absolute -top-16 right-4">
-                <DodoMascot mood="celebrating" size="lg" showSpeechBubble speechText={getRandomMessage("levelComplete")} speechPlacement="left" />
+                <DodoMascot
+                  mood={passedRun ? "celebrating" : "encouraging"}
+                  size="lg"
+                  showSpeechBubble
+                  speechText={passedRun ? getRandomMessage("levelComplete") : "Good effort! Try again to unlock the next level!"}
+                  speechPlacement="left"
+                />
               </div>
               
-              <Trophy className="mx-auto mb-6 h-24 w-24 text-secondary animate-bounce-gentle" />
+              <Trophy className={`mx-auto mb-6 h-24 w-24 ${passedRun ? "text-secondary animate-bounce-gentle" : "text-amber-500"}`} />
               <h1 className="mb-4 text-4xl font-bold text-primary">
-                {levelTimedOut ? <span className="emoji-icon">⏰ Time&apos;s Up!</span> : <span className="emoji-icon">🎉 Level Complete!</span>}
+                {levelTimedOut ? (
+                  <span className="emoji-icon">⏰ Time&apos;s Up!</span>
+                ) : passedRun ? (
+                  <span className="emoji-icon">🎉 Level Complete!</span>
+                ) : (
+                  <span className="emoji-icon">💪 Keep Practising!</span>
+                )}
               </h1>
             <p className="mb-6 text-xl text-card-foreground">
-              {levelTimedOut 
-                ? `You completed ${Object.keys(answeredQuestions).length} of ${mixedQuestions.length} questions for ${subjectNames[subject as keyof typeof subjectNames] || subject} - Level ${level}!`
-                : `Congratulations! You've completed all questions for ${subjectNames[subject as keyof typeof subjectNames] || subject} - Level ${level}!`
+              {levelTimedOut
+                ? `You answered ${correctCount} of ${mixedQuestions.length} questions correctly before time ran out for ${subjectNames[subject as keyof typeof subjectNames] || subject} - Level ${level}.`
+                : passedRun
+                  ? `Congratulations! You passed ${subjectNames[subject as keyof typeof subjectNames] || subject} - Level ${level} with ${correctCount} of ${mixedQuestions.length} correct!`
+                  : `You got ${correctCount} of ${mixedQuestions.length} questions right. Answer at least ${requiredCorrect} of ${mixedQuestions.length} (${GAME_CONFIG.PASSING_PERCENTAGE}%) correctly to pass${levelNum < 3 ? ` and unlock Level ${levelNum + 1}` : ""}!`
               }
             </p>
 
@@ -824,9 +889,31 @@ const GamePage = () => {
               </div>
             </div>
 
+            {!passedRun ? (
+              <Button
+                onClick={() => {
+                  const params = new URLSearchParams({ subject, level: String(levelNum) })
+                  window.location.href = `/game?${params.toString()}`
+                }}
+                className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-white hover:opacity-90 py-6 text-xl font-bold rounded-2xl shadow-lg mb-3"
+              >
+                🔄 Try Level {levelNum} Again
+              </Button>
+            ) : levelNum < 3 ? (
+              <Button
+                onClick={() => {
+                  const params = new URLSearchParams({ subject, level: String(levelNum + 1) })
+                  window.location.href = `/game?${params.toString()}`
+                }}
+                className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:opacity-90 py-6 text-xl font-bold rounded-2xl shadow-lg mb-3"
+              >
+                ▶ Next Level (Level {levelNum + 1})
+              </Button>
+            ) : null}
+
             <Button
               onClick={() => router.push("/")} // Changed window.history.back to router.push("/")
-              className="w-full bg-gradient-to-r from-primary to-secondary text-white hover:opacity-90 py-8 text-2xl font-bold rounded-2xl shadow-lg"
+              className="w-full bg-gradient-to-r from-primary to-secondary text-white hover:opacity-90 py-6 text-xl font-bold rounded-2xl shadow-lg"
             >
               🏠 Back to Home
             </Button>

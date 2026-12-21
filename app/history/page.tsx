@@ -145,9 +145,12 @@ function LevelStarsChart({ attempts }: { attempts: Attempt[] }) {
   const levels = Object.keys(levelStars).sort((a, b) => parseInt(a) - parseInt(b))
   const width = 400
   const height = 250
-  const padding = 40
+  const padding = 44
   const barWidth = (width - 2 * padding) / (levels.length * 1.5)
-  const maxStars = 5
+  const highestStars = Math.max(5, ...levels.map((lvl) => levelStars[parseInt(lvl)].stars))
+  const maxStars = Math.ceil(highestStars / 5) * 5
+  const tickStep = maxStars / 5
+  const yTicks = [0, 1, 2, 3, 4, 5].map((i) => Math.round(i * tickStep))
 
   return (
     <Card className="p-4 mb-6 bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200">
@@ -161,16 +164,16 @@ function LevelStarsChart({ attempts }: { attempts: Attempt[] }) {
         <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="#333" strokeWidth="2" />
 
         {/* Y-axis labels (stars) */}
-        {[0, 1, 2, 3, 4, 5].map((i) => (
+        {yTicks.map((tick) => (
           <text
-            key={i}
-            x={padding - 10}
-            y={height - padding - (i / maxStars) * (height - 2 * padding) + 4}
-            fontSize="12"
+            key={tick}
+            x={padding - 8}
+            y={height - padding - (tick / maxStars) * (height - 2 * padding) + 4}
+            fontSize="11"
             textAnchor="end"
             fill="#666"
           >
-            {i}⭐
+            {tick}⭐
           </text>
         ))}
 
@@ -223,22 +226,23 @@ function LevelStarsChart({ attempts }: { attempts: Attempt[] }) {
 }
 
 export default function AttemptHistoryPage() {
-  const { data: session } = useSession()
+  const { data: session, status: sessionStatus } = useSession()
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [loading, setLoading] = useState(true)
   const [selectedSubject, setSelectedSubject] = useState("all")
 
   useEffect(() => {
+    if (sessionStatus === "loading") return
+
     const fetchAttempts = async () => {
       if (!session?.user) {
         setLoading(false)
         return
       }
+      setLoading(true)
       try {
         const params = new URLSearchParams()
-        if (session.user.id) params.set("user_id", session.user.id)
-        else if (session.user.name) params.set("player_name", session.user.name)
         if (selectedSubject !== "all") params.set("subject", selectedSubject)
         params.set("limit", "100")
 
@@ -255,12 +259,13 @@ export default function AttemptHistoryPage() {
       }
     }
     fetchAttempts()
-  }, [session, selectedSubject])
+  }, [session, sessionStatus, selectedSubject])
 
   const categories = [
-    { id: "all", label: "All", icon: "🌍" },
+    { id: "all", label: "All", icon: "✨" },
     { id: "history", label: "History", icon: "📚" },
     { id: "geography", label: "Geography", icon: "🗺️" },
+    { id: "combined", label: "Combined", icon: "🌍" },
   ]
 
   const formatDate = (dateStr: string) => {
@@ -286,6 +291,14 @@ export default function AttemptHistoryPage() {
   }
 
   const trend = getTrend()
+
+  if (sessionStatus === "loading") {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <p className="text-lg font-bold text-slate-600">Loading your progress... ⏳</p>
+      </div>
+    )
+  }
 
   if (!session?.user || session.user.disabled) {
     return (

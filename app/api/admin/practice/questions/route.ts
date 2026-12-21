@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyAdminToken } from "@/lib/admin-auth"
 import { splitFillAnswers } from "@/lib/fill-answers"
 import { invalidatePracticeUnitsCache } from "@/lib/practice-units-cache"
+import { VALID_QUESTION_TYPES, validateAnswerData } from "@/lib/question-validation"
 
-const VALID_TYPES = ["mcq", "matching", "fill", "reorder", "truefalse"]
+const VALID_TYPES: readonly string[] = VALID_QUESTION_TYPES
 
 async function requireAdmin(request: Request): Promise<NextResponse | null> {
   return verifyAdminToken(request)
@@ -150,48 +151,53 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "id is required" }, { status: 400 })
     }
 
-    // Check question exists
-    const existing = await pool.query("SELECT id, unit_id FROM practice_questions WHERE id = $1", [id])
+    // Check question exists and read current type & answer_data for partial-update validation
+    const existing = await pool.query(
+      "SELECT id, unit_id, question_type, answer_data FROM practice_questions WHERE id = $1",
+      [id]
+    )
     if (existing.rows.length === 0) {
       return NextResponse.json({ error: "Question not found" }, { status: 404 })
     }
 
     // Validate type if provided
-    if (question_type && !VALID_TYPES.includes(question_type)) {
+    if (question_type !== undefined && !VALID_TYPES.includes(question_type)) {
       return NextResponse.json({ error: `Invalid type. Must be one of: ${VALID_TYPES.join(", ")}` }, { status: 400 })
     }
 
+    const effectiveType = question_type || existing.rows[0].question_type
+    const existingAnswerData =
+      typeof existing.rows[0].answer_data === "string"
+        ? JSON.parse(existing.rows[0].answer_data)
+        : existing.rows[0].answer_data
+
     const normalizedAnswerData =
-      answer_data && question_type === "fill"
+      answer_data && effectiveType === "fill"
         ? { ...answer_data, answers: splitFillAnswers(answer_data.answers) }
         : answer_data
 
-    // Validate answer_data if provided
-    if (normalizedAnswerData && question_type) {
-      const validation = validateAnswerData(question_type, normalizedAnswerData)
+    // Validate answer_data whenever either answer_data or question_type changes
+    if (normalizedAnswerData !== undefined || question_type !== undefined) {
+      const validation = validateAnswerData(effectiveType, normalizedAnswerData ?? existingAnswerData)
       if (validation) {
         return NextResponse.json({ error: validation }, { status: 400 })
       }
     }
 
-    // Resolve unit_id: prioritize unit_no if specified to allow moving units
-    let resolvedUnitId = null
+    // Resolve unit_id strictly: reject invalid unit_no or unit_id instead of silently ignoring
+    let resolvedUnitId: number | null = null
     if (body.unit_no !== undefined && body.unit_no !== null) {
       const unitLookup = await pool.query("SELECT id FROM practice_units WHERE unit_no = $1 LIMIT 1", [body.unit_no])
-      if (unitLookup.rows.length > 0) {
-        resolvedUnitId = unitLookup.rows[0].id
+      if (unitLookup.rows.length === 0) {
+        return NextResponse.json({ error: `Invalid unit_no: ${body.unit_no}` }, { status: 400 })
       }
-    }
-    if (!resolvedUnitId && unit_id) {
-      resolvedUnitId = unit_id
-    }
-
-    // Validate unit if resolved
-    if (resolvedUnitId) {
-      const unitResult = await pool.query("SELECT id FROM practice_units WHERE id = $1", [resolvedUnitId])
+      resolvedUnitId = unitLookup.rows[0].id
+    } else if (unit_id !== undefined && unit_id !== null) {
+      const unitResult = await pool.query("SELECT id FROM practice_units WHERE id = $1", [unit_id])
       if (unitResult.rows.length === 0) {
         return NextResponse.json({ error: "Invalid unit_id" }, { status: 400 })
       }
+      resolvedUnitId = unitResult.rows[0].id
     }
 
     const hasInstruction = instruction !== undefined
@@ -269,53 +275,4 @@ export async function DELETE(request: NextRequest) {
     console.error("[admin/practice/questions] Error deleting:", error)
     return NextResponse.json({ error: "Failed to delete question" }, { status: 500 })
   }
-}
-
-// ── Answer data validation (mirrors gamified API validation) ──
-
-function validateAnswerData(type: string, answerData: any): string | null {
-  if (!answerData) return "answer_data is required"
-
-  switch (type) {
-    case "mcq":
-      if (!answerData.options || !Array.isArray(answerData.options) || answerData.options.length < 2) {
-        return "MCQ questions require at least 2 options"
-      }
-      if (!answerData.options.some((o: any) => o.is_correct)) {
-        return "MCQ questions require at least one correct option"
-      }
-      if (answerData.options.some((o: any) => !o.text || typeof o.text !== "string" || o.text.trim().length === 0)) {
-        return "MCQ option text cannot be empty"
-      }
-      break
-
-    case "matching":
-      if (!answerData.pairs || !Array.isArray(answerData.pairs) || answerData.pairs.length < 2) {
-        return "Matching questions require at least 2 pairs"
-      }
-      break
-
-    case "fill":
-      if (!answerData.answers || !Array.isArray(answerData.answers) || answerData.answers.length === 0) {
-        return "Fill questions require at least one answer"
-      }
-      if (answerData.answers.some((a: any) => !a || typeof a !== "string" || a.trim().length === 0)) {
-        return "Fill answer text cannot be empty"
-      }
-      break
-
-    case "reorder":
-      if (!answerData.items || !Array.isArray(answerData.items) || answerData.items.length < 2) {
-        return "Reorder questions require at least 2 items"
-      }
-      break
-
-    case "truefalse":
-      if (typeof answerData.correct_answer !== "boolean") {
-        return "True/False questions require a boolean correct_answer"
-      }
-      break
-  }
-
-  return null
 }

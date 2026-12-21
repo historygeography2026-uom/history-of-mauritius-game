@@ -78,27 +78,6 @@ export function ensureSchema(): Promise<void> {
       for (const sql of STATEMENTS) {
         await pool.query(sql)
       }
-      // One-time backfill: set existing users' active_until to 31 Dec of current Mauritius year.
-      // Gated via app_settings so future restarts never overwrite an admin's explicit "No expiry" (NULL).
-      const flag = await pool.query(
-        "SELECT value FROM app_settings WHERE key = 'active_until_backfilled_v1'"
-      )
-      if (flag.rows.length === 0) {
-        await pool.query(
-          `UPDATE users
-             SET active_until = make_date(
-               EXTRACT(YEAR FROM (NOW() AT TIME ZONE 'Indian/Mauritius'))::int,
-               12,
-               31
-             )
-           WHERE active_until IS NULL`
-        )
-        await pool.query(
-          `INSERT INTO app_settings (key, value, updated_at)
-           VALUES ('active_until_backfilled_v1', '1', NOW())
-           ON CONFLICT (key) DO NOTHING`
-        )
-      }
     })().catch((err) => {
       // Allow a retry on the next call instead of caching the failure
       schemaPromise = null
