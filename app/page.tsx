@@ -330,6 +330,22 @@ export default function SubjectSelection() {
               Pick a subject above to begin! Each one has 3 exciting levels with fun games, 
               pictures, and amazing facts about our beautiful island. Collect ⭐ stars and become a Mauritius expert!
             </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/syllabus"
+                className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/90 px-4 py-2 text-sm font-bold text-sky-800 shadow-xs transition-colors hover:bg-sky-50"
+              >
+                <BookOpen className="h-4 w-4" />
+                Grade 4, 5 &amp; 6 PSAC Syllabus &amp; FAQ
+              </Link>
+              <Link
+                href="/explore-map"
+                className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/90 px-4 py-2 text-sm font-bold text-teal-800 shadow-xs transition-colors hover:bg-teal-50"
+              >
+                <Map className="h-4 w-4" />
+                Interactive Mauritius &amp; Rodrigues Map
+              </Link>
+            </div>
             <div className="mt-5 text-sm text-card-foreground/80 font-medium italic space-y-2">
               <p>This learning platform was developed at the University of Mauritius by Abdallah Peerally and Sameerchand Pudaruth.</p>
               <p>This work is supported by the Higher Education Commission (HEC) of Mauritius under the award number INT-2025-00135.</p>

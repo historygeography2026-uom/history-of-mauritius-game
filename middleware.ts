@@ -79,6 +79,22 @@ export async function middleware(request: NextRequest) {
   response.headers.set("X-XSS-Protection", "1; mode=block")
   response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")
 
+  // Prevent search engines from indexing staging/Render default domains or private/unlisted routes
+  const hostHeader = (request.headers.get("host") || "").toLowerCase()
+  const pathname = request.nextUrl.pathname
+  const isNoIndexRoute =
+    hostHeader.endsWith(".onrender.com") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/auth/") ||
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/history") ||
+    pathname === "/gs4" ||
+    pathname.startsWith("/gs4/")
+  if (isNoIndexRoute) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  }
+
   // Always allow public routes, API routes, and static assets
   if (isPublicRoute || isApiRoute || isStaticAsset) {
     return response
