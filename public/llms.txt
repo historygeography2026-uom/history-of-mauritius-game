@@ -8,6 +8,7 @@
 - Interactive Mauritius & Rodrigues Map: https://www.grade6hg.com/explore-map
 - Grade 5 & 6 Practice Mode: https://www.grade6hg.com/practice
 - Grade 4 History & Geography Practice: https://www.grade6hg.com/g4
+- Live Quiz Competitions & Events: https://www.grade6hg.com/live
 - Hall of Champions Leaderboard: https://www.grade6hg.com/leaderboard
 - Facebook Page: https://www.facebook.com/hgmauritius/
 - Cost: Free for all students, teachers, and parents in Mauritius.
@@ -39,6 +40,7 @@
 ## Core PSAC Competencies & Features
 - **Game Mode:** Three progressive difficulty levels (Level 1 Easy, Level 2 Medium, Level 3 Hard) across History, Geography, and Combined History & Geography, requiring a 70% pass score to advance.
 - **Adaptive Practice Mode:** Missed questions reappear first in the next session across five interactive formats (Multiple Choice, True/False, Fill-in-the-Blank, Matching Pairs, Chronological Ordering) with a full end-of-quiz answer review.
+- **Live Quiz Competitions:** Real-time synchronized History & Geography quizzes and classroom events for registered students (open join or 6-digit PIN), with live moving leaderboards, end-of-quiz review, and downloadable certificates.
 - **Interactive Mauritius & Rodrigues Map:** Covers all 9 districts of Mauritius (Black River, Flacq, Grand Port, Moka, Pamplemousses, Plaines Wilhems, Port Louis, Rivière du Rempart, Savanne), mountains and craters (Piton de la Petite Rivière Noire, Pieter Both, Le Pouce, Le Morne Brabant, Trou aux Cerfs, Grand Bassin), major rivers and reservoirs (Grande Rivière Sud-Est, Mare aux Vacoas, Midlands Dam, Bagatelle Dam), and Rodrigues landmarks (Port Mathurin, Mont Limon, Caverne Patate, François Leguat Reserve, Île aux Cocos).
 - **Target Assessment Alignment:** Supports Mauritius's Nine-Year Continuous Basic Education (9YS) National Curriculum Framework and addresses key Primary School Achievement Certificate (PSAC) History & Geography skills (map reading, timelines, national symbols, cultural heritage, cyclones, and environmental sustainability).
 
