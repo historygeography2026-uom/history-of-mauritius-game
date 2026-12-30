@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { SITE_URL } from "@/lib/seo"
 
 export const metadata: Metadata = {
-  title: "Live Quiz - Real-Time PSAC History & Geography Competitions",
+  title: "Live Quiz - PSAC History & Geography",
   description:
     "Join live History and Geography quiz competitions and events on PSAC Learning Hub (grade6hg.com) with real-time leaderboards.",
   alternates: { canonical: "/live" },

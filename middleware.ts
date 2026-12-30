@@ -92,6 +92,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/profile") ||
     pathname.startsWith("/history") ||
     pathname.startsWith("/live/host") ||
+    pathname.startsWith("/practice/play") ||
+    pathname.startsWith("/g4/play") ||
     pathname === "/gs4" ||
     pathname.startsWith("/gs4/")
   if (isNoIndexRoute) {

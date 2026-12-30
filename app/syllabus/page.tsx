@@ -6,7 +6,7 @@ import { PSAC_FAQ_ITEMS, SITE_URL, buildFaqStructuredData } from "@/lib/seo"
 import { ShareBar } from "@/components/share-bar"
 
 export const metadata: Metadata = {
-  title: "PSAC History & Geography Syllabus (Grades 4, 5 & 6) — Mauritius",
+  title: "PSAC History & Geography Syllabus",
   description:
     "Complete study guide for all 16 MIE-aligned History and Geography units across Mauritius Grades 4, 5, and 6 on PSAC Learning Hub, covering MES exam skills, Mauritius & Rodrigues map geography, and interactive revision quizzes.",
   alternates: {

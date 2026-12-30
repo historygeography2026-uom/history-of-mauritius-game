@@ -1,8 +1,9 @@
 export const SITE_URL = "https://www.grade6hg.com"
 export const SITE_NAME = "PSAC Learning Hub"
-export const SITE_TITLE = "PSAC Learning Hub — Free Mauritius History & Geography Quizzes (Grades 4, 5 & 6)"
+export const SITE_TITLE = "PSAC Learning Hub - Mauritius History & Geography (Grades 4-6)"
+export const INDEXNOW_KEY = "7c3aed66a8b24f1e9d04c1b7e5f29a31"
 export const SITE_DESCRIPTION =
-  "Free interactive History and Geography revision platform for Mauritius PSAC primary students (Grades 4, 5, and 6). Practise MIE textbook topics, gamified quizzes, and explore the interactive map of Mauritius and Rodrigues."
+  "Free interactive History and Geography revision portal for Mauritius PSAC primary students (Grades 4, 5 & 6). Practise MIE textbook units, Live Quizzes, and explore Mauritius & Rodrigues maps."
 
 export const SITE_KEYWORDS = [
   "PSAC Mauritius",
@@ -32,6 +33,7 @@ export const SITE_KEYWORDS = [
   "Rodrigues island Port Mathurin Mont Limon",
   "PSAC Learning Hub",
   "grade6hg",
+  "Live Quiz PSAC Mauritius",
   "University of Mauritius educational portal",
 ]
 
@@ -55,6 +57,11 @@ export const PSAC_FAQ_ITEMS = [
     question: "How does level unlocking and passing work?",
     answer:
       "Every Game Mode level (Easy, Medium, and Hard) and Practice module uses a 70% pass mark so students build genuine mastery before moving to the next level.",
+  },
+  {
+    question: "How does Live Quiz work?",
+    answer:
+      "Registered students can join scheduled public or classroom Live Quiz competitions with 1 click or a 6-digit PIN, answer questions simultaneously, see the live moving leaderboard, and review all correct answers at the end.",
   },
   {
     question: "Who developed PSAC Learning Hub?",
@@ -117,6 +124,26 @@ export function buildHomeStructuredData() {
           educationalRole: "student",
         },
         provider: {
+          "@id": `${SITE_URL}/#organization`,
+        },
+      },
+      {
+        "@type": "WebApplication",
+        "@id": `${SITE_URL}/#webapp`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        applicationCategory: "EducationalApplication",
+        operatingSystem: "Any (Web Browser)",
+        browserRequirements: "Requires modern web browser",
+        inLanguage: "en-MU",
+        isAccessibleForFree: true,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "MUR",
+        },
+        description: SITE_DESCRIPTION,
+        publisher: {
           "@id": `${SITE_URL}/#organization`,
         },
       },

@@ -105,8 +105,11 @@ export default function G4PracticePage() {
 
   if (status === "loading") {
     return (
-      <main className="relative z-10 min-h-screen flex items-center justify-center">
-        <p className="text-lg text-slate-600 font-bold">Loading Grade 4 Practice Island... ⏳</p>
+      <main className="relative z-10 min-h-screen flex flex-col items-center justify-center p-4 text-center">
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+          Grade 4 History &amp; Geography Practice
+        </h1>
+        <p className="mt-2 text-base text-slate-600 font-bold">Loading Grade 4 Practice Mode... ⏳</p>
       </main>
     )
   }

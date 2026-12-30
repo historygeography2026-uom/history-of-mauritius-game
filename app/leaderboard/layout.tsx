@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { SITE_URL } from "@/lib/seo"
 
 export const metadata: Metadata = {
-  title: "Hall of Champions Leaderboard — Mauritius History & Geography",
+  title: "Hall of Champions Leaderboard",
   description:
     "View top student scores across History, Geography, and Combined PSAC quiz challenges on PSAC Learning Hub.",
   alternates: {

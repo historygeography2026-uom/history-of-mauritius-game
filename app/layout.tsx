@@ -44,6 +44,13 @@ export const metadata: Metadata = {
   publisher: SITE_NAME,
   alternates: {
     canonical: '/',
+    types: {
+      'application/rss+xml': `${SITE_URL}/feed.xml`,
+    },
+  },
+  other: {
+    'geo.region': 'MU',
+    'geo.placename': 'Mauritius',
   },
   openGraph: {
     type: 'website',

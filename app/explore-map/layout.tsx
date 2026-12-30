@@ -7,7 +7,7 @@ import { mauritiusFeatures } from "@/lib/mauritius-features-data"
 import { rodriguesLocations } from "@/lib/rodrigues-locations-data"
 
 export const metadata: Metadata = {
-  title: "Interactive Map of Mauritius & Rodrigues — Districts, Rivers & Landmarks",
+  title: "Interactive Map of Mauritius & Rodrigues",
   description:
     "Explore the interactive map of Mauritius and Rodrigues for PSAC primary Geography & History: all 9 districts, mountains, volcanic craters, rivers, reservoirs, Port Louis, Le Morne, Aapravasi Ghat, and Port Mathurin.",
   alternates: {
