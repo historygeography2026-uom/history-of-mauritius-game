@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     await ensureSchema()
     touchHub()
     const res = await pool.query(
-      `SELECT s.id, s.pin, s.title, s.format, s.visibility, s.status, s.phase, s.pacing, s.grade,
+      `SELECT s.id, s.pin, s.title, s.format, s.visibility, s.require_pin, s.status, s.phase, s.pacing, s.grade,
               s.scheduled_at, s.started_at, s.ended_at, s.max_players, s.question_seconds, s.break_seconds,
               s.lobby_open_minutes, s.read_seconds, s.show_answers, s.gift_type, s.gift_scope, s.gift_payload,
               s.unit_ids, s.double_final, s.streak_bonus,
@@ -72,16 +72,17 @@ export async function POST(request: Request) {
       try {
         const res = await pool.query(
           `INSERT INTO live_sessions
-             (pin, title, format, visibility, grade, unit_ids, question_ids, question_seconds, break_seconds,
+             (pin, title, format, visibility, require_pin, grade, unit_ids, question_ids, question_seconds, break_seconds,
               lobby_open_minutes, read_seconds, max_players, pacing, show_answers, double_final, streak_bonus,
               gift_type, gift_scope, gift_payload, scheduled_at, created_by, status, phase)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,'lobby','lobby')
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,'lobby','lobby')
            RETURNING id, pin`,
           [
             pin,
             input.title,
             input.format,
             input.visibility,
+            input.requirePin,
             input.grade,
             input.unitIds,
             ids,

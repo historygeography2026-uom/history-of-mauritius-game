@@ -17,6 +17,7 @@ interface UpcomingItem {
   pin: string
   title: string
   format: LiveFormat
+  requirePin: boolean
   status: "scheduled" | "lobby" | "live"
   scheduledAt: string
   lobbyOpensAt: string
@@ -212,7 +213,7 @@ export default function LiveHubPage() {
             {/* 6-box PIN input */}
             <div className="mt-3 w-full max-w-md">
               <p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-400">
-                Have a 6-digit quiz PIN?
+                Have a 6-digit quiz PIN? (Or join any Open Quiz below with 1 click)
               </p>
               <div className="flex justify-center gap-2">
                 {digits.map((d, i) => (
@@ -270,7 +271,11 @@ export default function LiveHubPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               {liveNow.map((s, idx) => {
                 const started = s.status === "live"
-                const waUrl = `https://wa.me/?text=${encodeURIComponent(`Join "${s.title}" Live Quiz on PSAC Learning Hub! PIN: ${s.pin} ${SITE_URL}/live/${s.pin}`)}`
+                const waUrl = `https://wa.me/?text=${encodeURIComponent(
+                  s.requirePin
+                    ? `Join "${s.title}" Live Quiz on PSAC Learning Hub! PIN: ${s.pin} ${SITE_URL}/live/${s.pin}`
+                    : `Join "${s.title}" Open Live Quiz (no PIN needed) on PSAC Learning Hub! ${SITE_URL}/live/${s.pin}`
+                )}`
                 return (
                   <motion.div
                     key={s.id}
@@ -301,7 +306,13 @@ export default function LiveHubPage() {
                           {s.players}/{s.maxPlayers} players
                         </span>
                         <span>{s.totalQuestions} Qs · {s.questionSeconds}s</span>
-                        <span className="font-mono font-black text-violet-700">PIN {s.pin}</span>
+                        {s.requirePin ? (
+                          <span className="font-mono font-black text-violet-700">PIN {s.pin}</span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-700">
+                            Open · No PIN
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="mt-4 flex items-center gap-2">
@@ -311,7 +322,7 @@ export default function LiveHubPage() {
                           started ? "bg-slate-700 hover:bg-slate-800" : "bg-violet-600 hover:bg-violet-700"
                         }`}
                       >
-                        {started ? "Watch Leaderboard" : "Join Waiting Room"}
+                        {started ? "Watch Leaderboard" : s.requirePin ? "Join Waiting Room" : "Join Now (No PIN)"}
                       </Link>
                       <a
                         href={waUrl}

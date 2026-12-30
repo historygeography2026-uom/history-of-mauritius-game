@@ -96,6 +96,7 @@ interface Room {
   hostTimer: ReturnType<typeof setTimeout> | null
   reactionBuffer: string[]
   reactionTimer: ReturnType<typeof setTimeout> | null
+  answeredTimer: ReturnType<typeof setTimeout> | null
   reactionLast: Map<number, number>
   lastLeaderboard: LiveLeaderRow[]
   evictTimer: ReturnType<typeof setTimeout> | null
@@ -174,6 +175,7 @@ async function buildRoom(id: number): Promise<Room | null> {
     title: s.title,
     format: s.format,
     visibility: s.visibility,
+    requirePin: s.require_pin !== false,
     grade: s.grade,
     topicLabel,
     questionSeconds: Number(s.question_seconds),
@@ -251,6 +253,7 @@ async function buildRoom(id: number): Promise<Room | null> {
     hostTimer: null,
     reactionBuffer: [],
     reactionTimer: null,
+    answeredTimer: null,
     reactionLast: new Map(),
     lastLeaderboard: [],
     evictTimer: null,
@@ -363,8 +366,9 @@ function clearTimers(r: Room) {
   if (r.timer) clearTimeout(r.timer)
   if (r.hostTimer) clearTimeout(r.hostTimer)
   if (r.reactionTimer) clearTimeout(r.reactionTimer)
+  if (r.answeredTimer) clearTimeout(r.answeredTimer)
   if (r.evictTimer) clearTimeout(r.evictTimer)
-  r.timer = r.hostTimer = r.reactionTimer = r.evictTimer = null
+  r.timer = r.hostTimer = r.reactionTimer = r.answeredTimer = r.evictTimer = null
 }
 
 /** After a (re)load, continue the session from where the database says it is. */
@@ -532,7 +536,8 @@ function lockedPlayersList(r: Room): Array<{ playerId: number; name: string; ava
     const p = r.players.get(uid)
     if (p && !p.removed) out.push({ playerId: p.id, name: p.name, avatar: p.avatar })
   }
-  return out
+  // Keep payload compact for up to 250 players (latest 30 locked-in avatars)
+  return out.length > 30 ? out.slice(-30) : out
 }
 
 function sharedSnapshot(r: Room): Omit<LiveSnapshot, "role" | "me"> {
@@ -1041,16 +1046,31 @@ export async function submitAnswer(r: Room, userId: number, questionIndex: numbe
   } else p.streak = 0
 
   const answered = answeredCount(r)
-  const lockedPlayers = lockedPlayersList(r)
-  for (const s of r.subs) {
-    try {
-      s.send("answered", {
-        questionIndex,
-        answeredCount: answered,
-        lockedPlayers: s.role === "spectator" ? [] : lockedPlayers,
-        now: Date.now(),
-      })
-    } catch {}
+  const flushAnswered = () => {
+    r.answeredTimer = null
+    if (r.phase !== "question" || r.questionIndex !== questionIndex) return
+    const lockedPlayers = lockedPlayersList(r)
+    const count = answeredCount(r)
+    for (const s of r.subs) {
+      try {
+        s.send("answered", {
+          questionIndex,
+          answeredCount: count,
+          lockedPlayers: s.role === "spectator" ? [] : lockedPlayers,
+          now: Date.now(),
+        })
+      } catch {}
+    }
+  }
+  // For small rooms broadcast immediately; for larger rooms coalesce bursts every 250ms
+  if (r.subs.size <= 30) {
+    if (r.answeredTimer) {
+      clearTimeout(r.answeredTimer)
+      r.answeredTimer = null
+    }
+    flushAnswered()
+  } else if (!r.answeredTimer) {
+    r.answeredTimer = setTimeout(flushAnswered, 250)
   }
 
   // Reveal early only when ALL non-removed players in the room have answered

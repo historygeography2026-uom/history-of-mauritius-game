@@ -64,16 +64,17 @@ export async function PATCH(request: Request, { params }: Ctx) {
       questionIds = picked.ids
     }
     await pool.query(
-      `UPDATE live_sessions SET title=$2, format=$3, visibility=$4, grade=$5, unit_ids=$6, question_ids=$7,
-              question_seconds=$8, break_seconds=$9, lobby_open_minutes=$10, read_seconds=$11, max_players=$12,
-              pacing=$13, show_answers=$14, double_final=$15, streak_bonus=$16, gift_type=$17, gift_scope=$18,
-              gift_payload=$19, scheduled_at=$20
+      `UPDATE live_sessions SET title=$2, format=$3, visibility=$4, require_pin=$5, grade=$6, unit_ids=$7, question_ids=$8,
+              question_seconds=$9, break_seconds=$10, lobby_open_minutes=$11, read_seconds=$12, max_players=$13,
+              pacing=$14, show_answers=$15, double_final=$16, streak_bonus=$17, gift_type=$18, gift_scope=$19,
+              gift_payload=$20, scheduled_at=$21
         WHERE id = $1 AND status IN ('scheduled','lobby')`,
       [
         id,
         input.title,
         input.format,
         input.visibility,
+        input.requirePin,
         input.grade,
         input.unitIds,
         questionIds,

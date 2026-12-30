@@ -33,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } else {
     const student = await getActiveStudent()
     if (!student) return NextResponse.json({ error: "Please log in." }, { status: 401 })
-    if (url.searchParams.get("pin") !== room.meta.pin) {
+    if (room.meta.requirePin && url.searchParams.get("pin") !== room.meta.pin) {
       return NextResponse.json({ error: "Invalid PIN" }, { status: 403 })
     }
     userId = student.id

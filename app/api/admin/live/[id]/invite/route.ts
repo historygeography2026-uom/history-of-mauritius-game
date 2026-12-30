@@ -68,7 +68,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         { status: 429 }
       )
     }
-    const s = (await pool.query(`SELECT title, pin, scheduled_at, status FROM live_sessions WHERE id = $1`, [id])).rows[0]
+    const s = (await pool.query(`SELECT title, pin, require_pin, scheduled_at, status FROM live_sessions WHERE id = $1`, [id])).rows[0]
     if (!s) return NextResponse.json({ error: "Not found" }, { status: 404 })
     if (s.status === "ended" || s.status === "cancelled") {
       return NextResponse.json({ error: "This session is already finished." }, { status: 409 })
@@ -76,15 +76,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const link = `${SITE_URL}/live/${s.pin}`
     const when = formatMauritiusDateTime(s.scheduled_at)
     const subject = `Live Quiz invitation: ${s.title}`
+    const pinBlock = s.require_pin !== false
+      ? `<p style="font-size:28px;letter-spacing:6px;font-weight:bold;margin:0 0 16px">PIN ${s.pin}</p>`
+      : `<p style="font-size:14px;font-weight:bold;color:#059669;margin:0 0 16px">Open Live Session - No PIN needed (just log in and click Join!)</p>`
     const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border-radius:16px;background:#f5f3ff">
       <h2 style="color:#5b21b6;margin:0 0 8px">You are invited to a Live Quiz!</h2>
       <p style="font-size:16px;margin:0 0 4px"><b>${escapeHtml(s.title)}</b></p>
       <p style="margin:0 0 16px;color:#334155">Starts: ${escapeHtml(when)} (Mauritius time)</p>
-      <p style="font-size:28px;letter-spacing:6px;font-weight:bold;margin:0 0 16px">PIN ${s.pin}</p>
+      ${pinBlock}
       <a href="${link}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Join the Live Quiz</a>
       <p style="color:#64748b;font-size:12px;margin-top:20px">PSAC Learning Hub - grade6hg.com. Log in with your account to play.</p>
     </div>`
-    const text = `You are invited to a Live Quiz: ${s.title}\nStarts: ${when} (Mauritius time)\nPIN: ${s.pin}\nJoin: ${link}`
+    const text = s.require_pin !== false
+      ? `You are invited to a Live Quiz: ${s.title}\nStarts: ${when} (Mauritius time)\nPIN: ${s.pin}\nJoin: ${link}`
+      : `You are invited to an Open Live Quiz (no PIN needed): ${s.title}\nStarts: ${when} (Mauritius time)\nJoin directly: ${link}`
 
     let sent = 0
     const failed: string[] = []

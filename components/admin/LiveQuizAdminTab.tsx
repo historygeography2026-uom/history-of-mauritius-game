@@ -42,6 +42,7 @@ interface SessionRow {
   title: string
   format: LiveFormat
   visibility: "public" | "private"
+  require_pin?: boolean
   status: string
   phase: string
   pacing: LivePacing
@@ -113,6 +114,7 @@ export default function LiveQuizAdminTab({ prefill, onConsumePrefill }: { prefil
   const [title, setTitle] = useState("")
   const [format, setFormat] = useState<LiveFormat>("competition")
   const [visibility, setVisibility] = useState<"public" | "private">("public")
+  const [requirePin, setRequirePin] = useState(true)
   const [pacing, setPacing] = useState<LivePacing>("auto")
   const [selectedUnits, setSelectedUnits] = useState<number[]>([])
   const [includeScience, setIncludeScience] = useState(false)
@@ -221,6 +223,7 @@ export default function LiveQuizAdminTab({ prefill, onConsumePrefill }: { prefil
     setTitle("")
     setFormat("competition")
     setVisibility("public")
+    setRequirePin(true)
     setPacing("auto")
     setSelectedUnits([])
     setIncludeScience(false)
@@ -248,6 +251,7 @@ export default function LiveQuizAdminTab({ prefill, onConsumePrefill }: { prefil
     setTitle(asCopy ? `${s.title} (Copy)` : s.title)
     setFormat(s.format)
     setVisibility(s.visibility)
+    setRequirePin(s.require_pin !== false)
     setPacing(s.pacing)
     setSelectedUnits(s.unit_ids || [])
     setIncludeScience(units.some((u) => u.science && (s.unit_ids || []).includes(u.id)))
@@ -282,6 +286,7 @@ export default function LiveQuizAdminTab({ prefill, onConsumePrefill }: { prefil
       title,
       format,
       visibility,
+      requirePin,
       pacing,
       unitIds: selectedUnits,
       includeScience,
@@ -501,15 +506,25 @@ export default function LiveQuizAdminTab({ prefill, onConsumePrefill }: { prefil
                 </select>
               </div>
               <div>
-                <Label htmlFor="live-visibility">Room Visibility</Label>
+                <Label htmlFor="live-visibility">Room Access</Label>
                 <select
                   id="live-visibility"
-                  value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as "public" | "private")}
+                  value={!requirePin ? "open" : visibility}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    if (v === "open") {
+                      setRequirePin(false)
+                      setVisibility("public")
+                    } else {
+                      setRequirePin(true)
+                      setVisibility(v === "private" ? "private" : "public")
+                    }
+                  }}
                   className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
-                  <option value="public">Public (listed on /live)</option>
-                  <option value="private">Private (PIN / link only)</option>
+                  <option value="open">Open Join (No PIN - any registered student)</option>
+                  <option value="public">Public with PIN (listed on /live)</option>
+                  <option value="private">Private with PIN (link / PIN only)</option>
                 </select>
               </div>
             </div>
@@ -616,12 +631,21 @@ export default function LiveQuizAdminTab({ prefill, onConsumePrefill }: { prefil
                 </select>
               </div>
               <div>
-                <Label htmlFor="live-cap">Max Players (2-200)</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="live-cap">Max Players (2-250)</Label>
+                  <button
+                    type="button"
+                    onClick={() => setMaxPlayers(250)}
+                    className="text-[11px] font-bold text-violet-700 hover:underline"
+                  >
+                    Set Max (250)
+                  </button>
+                </div>
                 <Input
                   id="live-cap"
                   type="number"
                   min={2}
-                  max={200}
+                  max={250}
                   value={maxPlayers}
                   onChange={(e) => setMaxPlayers(Number(e.target.value))}
                 />
@@ -784,9 +808,15 @@ export default function LiveQuizAdminTab({ prefill, onConsumePrefill }: { prefil
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${statusColor}`}>
                         {s.status}
                       </span>
-                      <span className="font-mono text-xs font-black text-violet-700 bg-violet-50 px-2 py-0.5 rounded">
-                        PIN {s.pin}
-                      </span>
+                      {s.require_pin === false ? (
+                        <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                          OPEN (No PIN)
+                        </span>
+                      ) : (
+                        <span className="font-mono text-xs font-black text-violet-700 bg-violet-50 px-2 py-0.5 rounded">
+                          PIN {s.pin}
+                        </span>
+                      )}
                       <span className="text-xs font-semibold text-slate-500">
                         {FORMAT_LABELS[s.format]} · {s.visibility} · {s.pacing === "host" ? "Host-paced" : "Auto"}
                       </span>

@@ -87,6 +87,7 @@ export interface LiveSessionMeta {
   title: string
   format: LiveFormat
   visibility: "public" | "private"
+  requirePin: boolean
   grade: string | null
   topicLabel: string
   questionSeconds: number

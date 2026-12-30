@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS live_sessions (
   title                VARCHAR(120) NOT NULL,
   format               VARCHAR(20) NOT NULL DEFAULT 'competition',
   visibility           VARCHAR(10) NOT NULL DEFAULT 'public',
+  require_pin          BOOLEAN NOT NULL DEFAULT TRUE,
   grade                VARCHAR(40),
   unit_ids             BIGINT[] NOT NULL DEFAULT '{}',
   question_ids         BIGINT[] NOT NULL DEFAULT '{}',

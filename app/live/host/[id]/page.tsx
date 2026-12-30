@@ -162,7 +162,11 @@ export default function LiveHostPage({ params }: { params: Promise<{ id: string 
 
   const inLobby = snap && (snap.status === "scheduled" || snap.status === "lobby")
   const waHref = snap
-    ? `https://wa.me/?text=${encodeURIComponent(`Join "${snap.meta.title}" Live Quiz on PSAC Learning Hub!\nPIN: ${snap.meta.pin}\n${joinUrl}`)}`
+    ? `https://wa.me/?text=${encodeURIComponent(
+        snap.meta.requirePin
+          ? `Join "${snap.meta.title}" Live Quiz on PSAC Learning Hub!\nPIN: ${snap.meta.pin}\n${joinUrl}`
+          : `Join "${snap.meta.title}" Open Live Quiz (no PIN needed) on PSAC Learning Hub!\n${joinUrl}`
+      )}`
     : ""
 
   const hardestQuestions = [...stats]
@@ -186,9 +190,15 @@ export default function LiveHostPage({ params }: { params: Promise<{ id: string 
               Admin
             </Link>
             {snap && (
-              <span className="rounded-full bg-violet-100 px-3 py-1 font-mono text-xs sm:text-sm font-black text-violet-800">
-                PIN {snap.meta.pin}
-              </span>
+              snap.meta.requirePin ? (
+                <span className="rounded-full bg-violet-100 px-3 py-1 font-mono text-xs sm:text-sm font-black text-violet-800">
+                  PIN {snap.meta.pin}
+                </span>
+              ) : (
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs sm:text-sm font-black text-emerald-800">
+                  OPEN · NO PIN
+                </span>
+              )
             )}
             <span className="hidden md:inline truncate text-sm font-extrabold text-slate-700">
               {snap?.meta.title}
@@ -227,12 +237,21 @@ export default function LiveHostPage({ params }: { params: Promise<{ id: string 
           <div className="py-20 text-center font-bold text-slate-400">Connecting host screen…</div>
         ) : inLobby ? (
           <div className="grid gap-6 lg:grid-cols-12 items-start">
-            {/* Left: Big QR + PIN card for classroom projector */}
+            {/* Left: Big QR + PIN (or Open Join) card for classroom projector */}
             <div className="lg:col-span-5 rounded-3xl border-2 border-violet-200 bg-white p-6 text-center shadow-sm">
               <p className="text-xs font-black uppercase tracking-[0.2em] text-violet-600">Join at grade6hg.com/live</p>
-              <p className="mt-2 font-mono text-5xl sm:text-6xl font-black tracking-[0.14em] text-slate-900">
-                {snap.meta.pin}
-              </p>
+              {snap.meta.requirePin ? (
+                <p className="mt-2 font-mono text-5xl sm:text-6xl font-black tracking-[0.14em] text-slate-900">
+                  {snap.meta.pin}
+                </p>
+              ) : (
+                <div className="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-200">
+                  <p className="font-display text-2xl sm:text-3xl font-extrabold text-emerald-800">No PIN Needed</p>
+                  <p className="mt-0.5 text-xs font-bold text-emerald-700">
+                    Any registered student can scan or click Join Now
+                  </p>
+                </div>
+              )}
               {qrDataUrl && (
                 <div className="mx-auto mt-4 w-56 sm:w-64 rounded-2xl border border-violet-100 bg-white p-3 shadow-xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

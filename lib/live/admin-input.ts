@@ -11,7 +11,9 @@ export async function normaliseSessionInput(body: any) {
   const title = String(body?.title ?? "").trim().slice(0, 120)
   if (title.length < 3) throw new Error("Please enter a title (at least 3 characters).")
   const format = ["competition", "contest", "event"].includes(body?.format) ? body.format : "competition"
-  const visibility = body?.visibility === "private" ? "private" : "public"
+  const requirePin = body?.requirePin !== false
+  // Open (No PIN) sessions are always public so any registered student can join with 1 click
+  const visibility = !requirePin ? "public" : body?.visibility === "private" ? "private" : "public"
   const pacing = body?.pacing === "host" ? "host" : "auto"
   const unitIds: number[] = Array.from(
     new Set<number>((Array.isArray(body?.unitIds) ? body.unitIds : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0))
@@ -47,6 +49,7 @@ export async function normaliseSessionInput(body: any) {
     title,
     format,
     visibility,
+    requirePin,
     pacing,
     unitIds,
     grade: grades.join(", ").slice(0, 40),
@@ -56,7 +59,7 @@ export async function normaliseSessionInput(body: any) {
     breakSeconds: clampInt(body?.breakSeconds, 5, 60, 15),
     lobbyOpenMinutes: clampInt(body?.lobbyOpenMinutes, 0, 30, 2),
     readSeconds: clampInt(body?.readSeconds, 0, 5, 1),
-    maxPlayers: clampInt(body?.maxPlayers, 2, 200, 50),
+    maxPlayers: clampInt(body?.maxPlayers, 2, 250, 50),
     showAnswers: body?.showAnswers !== false,
     doubleFinal: body?.doubleFinal === true,
     streakBonus: body?.streakBonus === true,

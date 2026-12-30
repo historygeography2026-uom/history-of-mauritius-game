@@ -75,6 +75,7 @@ const STATEMENTS = [
      title                VARCHAR(120) NOT NULL,
      format               VARCHAR(20) NOT NULL DEFAULT 'competition',
      visibility           VARCHAR(10) NOT NULL DEFAULT 'public',
+     require_pin          BOOLEAN NOT NULL DEFAULT TRUE,
      grade                VARCHAR(40),
      unit_ids             BIGINT[] NOT NULL DEFAULT '{}',
      question_ids         BIGINT[] NOT NULL DEFAULT '{}',
@@ -107,6 +108,7 @@ const STATEMENTS = [
   `ALTER TABLE live_sessions ADD COLUMN IF NOT EXISTS show_answers BOOLEAN NOT NULL DEFAULT TRUE`,
   `ALTER TABLE live_sessions ADD COLUMN IF NOT EXISTS gift_scope VARCHAR(16) NOT NULL DEFAULT 'all'`,
   `ALTER TABLE live_sessions ADD COLUMN IF NOT EXISTS read_seconds INT NOT NULL DEFAULT 1`,
+  `ALTER TABLE live_sessions ADD COLUMN IF NOT EXISTS require_pin BOOLEAN NOT NULL DEFAULT TRUE`,
   `CREATE INDEX IF NOT EXISTS idx_live_sessions_status ON live_sessions(status, scheduled_at)`,
   `CREATE TABLE IF NOT EXISTS live_players (
      id                 BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,

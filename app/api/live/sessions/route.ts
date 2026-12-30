@@ -23,7 +23,7 @@ export async function GET() {
     const upcoming = enabled
       ? (
           await pool.query(
-            `SELECT s.id, s.pin, s.title, s.format, s.status, s.scheduled_at, s.lobby_open_minutes,
+            `SELECT s.id, s.pin, s.title, s.format, s.require_pin, s.status, s.scheduled_at, s.lobby_open_minutes,
                     s.max_players, s.unit_ids, s.question_seconds, cardinality(s.question_ids) AS total_questions,
                     (SELECT COUNT(*)::int FROM live_players p WHERE p.session_id = s.id AND NOT p.removed) AS players
                FROM live_sessions s
@@ -83,6 +83,7 @@ export async function GET() {
           pin: s.pin,
           title: s.title,
           format: s.format,
+          requirePin: s.require_pin !== false,
           status: s.status,
           scheduledAt: s.scheduled_at,
           lobbyOpensAt: new Date(new Date(s.scheduled_at).getTime() - Number(s.lobby_open_minutes) * 60_000).toISOString(),
