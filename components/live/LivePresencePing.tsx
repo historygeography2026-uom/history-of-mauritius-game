@@ -9,7 +9,7 @@ import { useEffect } from "react"
 export function LivePresencePing({
   onStatus,
 }: {
-  onStatus?: (data: { enabled: boolean; online: number }) => void
+  onStatus?: (data: { enabled: boolean; online: number; hasPublicLiveToday: boolean }) => void
 }) {
   useEffect(() => {
     let key = ""
@@ -30,7 +30,11 @@ export function LivePresencePing({
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (!cancelled && d && typeof d.enabled === "boolean" && onStatus) {
-            onStatus({ enabled: d.enabled, online: Number(d.online) || 0 })
+            onStatus({
+              enabled: d.enabled,
+              online: Number(d.online) || 0,
+              hasPublicLiveToday: Boolean(d.hasPublicLiveToday),
+            })
           }
         })
         .catch(() => {})

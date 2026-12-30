@@ -20,7 +20,8 @@ export default function SubjectSelection() {
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null)
   const [showProgressMap, setShowProgressMap] = useState(false)
   const [profile, setProfile] = useState<any>(null)
-  const [liveEnabled, setLiveEnabled] = useState(false)
+  const [liveEnabled, setLiveEnabled] = useState(true)
+  const [hasPublicLiveToday, setHasPublicLiveToday] = useState(false)
   const [welcomeMessage, setWelcomeMessage] = useState("Let's learn about Mauritian History & Geography! 🌴")
   const router = useRouter()
   const { data: session } = useSession()
@@ -198,7 +199,12 @@ export default function SubjectSelection() {
 
   return (
     <div className="min-h-screen bg-transparent p-4 md:p-8">
-      <LivePresencePing onStatus={(d) => setLiveEnabled(d.enabled)} />
+      <LivePresencePing
+        onStatus={(d) => {
+          setLiveEnabled(d.enabled)
+          setHasPublicLiveToday(d.hasPublicLiveToday)
+        }}
+      />
       <div className="mx-auto max-w-6xl relative z-10">
         <div className="flex justify-between items-center mb-8 gap-4 flex-wrap">
           <div className="flex flex-wrap gap-2">
@@ -231,7 +237,12 @@ export default function SubjectSelection() {
                 <Button className="relative kid-btn bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs sm:text-sm md:text-base">
                   <Zap className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
                   <span className="hidden sm:inline">Live Quiz</span>
-                  <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+                  {hasPublicLiveToday && (
+                    <span className="relative flex h-2.5 w-2.5 shrink-0" title="Public Live Quiz today!">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
+                    </span>
+                  )}
                 </Button>
               </Link>
             )}

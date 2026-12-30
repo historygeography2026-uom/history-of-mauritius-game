@@ -4,12 +4,12 @@ import { LiveError } from "@/lib/live/hub"
 
 export const SETTING_LIVE_ENABLED = "live_quiz_enabled"
 
-/** Controls whether the Live Quiz button and public session list are visible. Default OFF. */
+/** Controls whether the Live Quiz button and public session list are visible. Defaults to ON unless admin turns it OFF. */
 export async function isLiveEnabled(): Promise<boolean> {
   try {
-    return (await getSetting(SETTING_LIVE_ENABLED)) === "true"
+    return (await getSetting(SETTING_LIVE_ENABLED)) !== "false"
   } catch {
-    return false
+    return true
   }
 }
 
