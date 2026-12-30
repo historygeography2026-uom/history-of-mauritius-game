@@ -12,11 +12,13 @@ import {
   CheckCircle2,
   Edit3,
   Gamepad2,
+  Gift,
   RotateCcw,
   Save,
   Star,
   Target,
   Trophy,
+  Zap,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -72,6 +74,22 @@ interface ProfilePayload {
       unit_name: string
       answered: number
       correct: number
+    }>
+  }
+  live?: {
+    sessions: Array<{
+      id: number
+      pin: string
+      title: string
+      ended_at: string | null
+      score: number
+      correct_count: number
+      final_rank: number | null
+      players: number
+      gift_type: string
+      gift_title: string | null
+      gift_message: string | null
+      gift_collected: boolean
     }>
   }
 }
@@ -500,6 +518,78 @@ function ProfileContent() {
             })}
           </div>
         </Card>
+
+        {/* Live Quiz History & Collected Badges / Gifts */}
+        {data.live && data.live.sessions.length > 0 && (
+          <Card className="p-5 sm:p-6 bg-white/95 border-violet-100 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                <Zap className="h-5 w-5 text-violet-600" />
+                Live Quiz Badges, Gifts &amp; History
+              </h2>
+              <Link href="/live" className="text-xs font-bold text-violet-700 hover:underline">
+                Open Live Quiz →
+              </Link>
+            </div>
+
+            {data.live.sessions.some((s) => s.gift_collected && s.gift_type !== "none") && (
+              <div className="flex flex-wrap gap-2">
+                {data.live.sessions
+                  .filter((s) => s.gift_collected && s.gift_type !== "none")
+                  .map((s) => (
+                    <Link
+                      key={`gift-${s.id}`}
+                      href={`/live/${s.pin}`}
+                      className="inline-flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 transition-colors"
+                      title={s.gift_message || s.title}
+                    >
+                      <span className="text-base">
+                        {s.gift_type === "certificate" ? "📜" : s.gift_type === "badge" ? "🏅" : "🎁"}
+                      </span>
+                      <span>
+                        {s.gift_title || "Live Quiz Reward"}
+                        {s.final_rank ? ` (#${s.final_rank})` : ""}
+                      </span>
+                    </Link>
+                  ))}
+              </div>
+            )}
+
+            <div className="divide-y divide-slate-100">
+              {data.live.sessions.map((s) => (
+                <Link
+                  key={s.id}
+                  href={`/live/${s.pin}`}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm hover:bg-violet-50/40 rounded-lg px-2 -mx-2 transition-colors"
+                >
+                  <div>
+                    <p className="font-bold text-slate-800">{s.title}</p>
+                    <p className="text-xs text-slate-500">
+                      {s.ended_at
+                        ? new Date(s.ended_at).toLocaleDateString("en-GB", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : ""}{" "}
+                      · {s.players} player{s.players === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-violet-100 px-3 py-0.5 text-xs font-extrabold text-violet-800">
+                      {s.final_rank ? `#${s.final_rank}` : "-"} · {s.score.toLocaleString()} pts
+                    </span>
+                    {s.gift_type !== "none" && !s.gift_collected && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                        <Gift className="h-3 w-3" /> Collect
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* Recent Practice Sessions */}
         {practice.recent_sessions.length > 0 && (

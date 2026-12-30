@@ -17,7 +17,7 @@ export async function GET() {
 
     const studentIdText = String(student.id)
 
-    const [userRes, userProgressRes, lbProgressRes, lbSummaryRes, practiceUnitsRes, recentSessionsRes] = await Promise.all([
+    const [userRes, userProgressRes, lbProgressRes, lbSummaryRes, practiceUnitsRes, recentSessionsRes, liveRes] = await Promise.all([
       pool.query(
         `SELECT id, name, email, image, grade,
                 TO_CHAR(active_until, 'YYYY-MM-DD') AS active_until, created_at
@@ -116,6 +116,17 @@ export async function GET() {
          LIMIT 10`,
         [student.id]
       ),
+      pool.query(
+        `SELECT s.id, s.pin, s.title, s.ended_at, s.gift_type, s.gift_payload,
+                lp.score, lp.correct_count, lp.final_rank, lp.gift_collected_at,
+                (SELECT COUNT(*)::int FROM live_players x WHERE x.session_id = s.id AND NOT x.removed) AS players
+           FROM live_players lp
+           JOIN live_sessions s ON s.id = lp.session_id
+          WHERE lp.user_id = $1 AND NOT lp.removed AND s.status = 'ended'
+          ORDER BY s.ended_at DESC
+          LIMIT 20`,
+        [student.id]
+      ).catch(() => ({ rows: [] as any[] })),
     ])
 
     if (userRes.rows.length === 0) {
@@ -211,6 +222,22 @@ export async function GET() {
         },
         units,
         recent_sessions: recentSessionsRes.rows,
+      },
+      live: {
+        sessions: liveRes.rows.map((r: any) => ({
+          id: Number(r.id),
+          pin: r.pin,
+          title: r.title,
+          ended_at: r.ended_at,
+          score: Number(r.score) || 0,
+          correct_count: Number(r.correct_count) || 0,
+          final_rank: r.final_rank != null ? Number(r.final_rank) : null,
+          players: Number(r.players) || 0,
+          gift_type: r.gift_type || "none",
+          gift_title: r.gift_payload?.title ?? null,
+          gift_message: r.gift_payload?.message ?? null,
+          gift_collected: !!r.gift_collected_at,
+        })),
       },
     })
   } catch (error) {

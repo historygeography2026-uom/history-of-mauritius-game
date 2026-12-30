@@ -98,6 +98,10 @@ export async function GET(request: Request) {
       "practice_questions",
       "practice_sessions",
       "practice_attempts",
+      "live_sessions",
+      "live_players",
+      "live_answers",
+      "live_invites",
     ]
 
     // Fetch column metadata once for all public tables (replaces dozens of per-table metadata queries)

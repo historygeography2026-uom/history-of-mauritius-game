@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { CheckSquare, Download, FileText, KeyRound, Printer, RefreshCw, Shuffle, Square } from "lucide-react"
+import { CheckSquare, Download, FileText, KeyRound, Printer, RefreshCw, Shuffle, Square, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -79,7 +79,11 @@ function escapeHtml(s: string) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string))
 }
 
-export default function TestPaperGenerator() {
+export default function TestPaperGenerator({
+  onLaunchLiveQuiz,
+}: {
+  onLaunchLiveQuiz?: (prefill: { title: string; unitIds: number[]; questionCount: number }) => void
+} = {}) {
   const [units, setUnits] = useState<PracticeUnitRow[]>([])
   const [loadingUnits, setLoadingUnits] = useState(true)
   const [selectedUnitIds, setSelectedUnitIds] = useState<number[]>([])
@@ -519,15 +523,35 @@ export default function TestPaperGenerator() {
           </div>
         )}
 
-        <Button
-          type="button"
-          onClick={handleGenerate}
-          disabled={generating || selectedUnitIds.length === 0}
-          className="kid-btn bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold px-6 py-3 gap-2"
-        >
-          {generating ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Shuffle className="h-4 w-4" />}
-          {generating ? "Generating..." : paper ? "Regenerate / Shuffle New Paper" : `Generate ${questionCount}-Mark Test Paper`}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            onClick={handleGenerate}
+            disabled={generating || selectedUnitIds.length === 0}
+            className="kid-btn bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold px-6 py-3 gap-2"
+          >
+            {generating ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Shuffle className="h-4 w-4" />}
+            {generating ? "Generating..." : paper ? "Regenerate / Shuffle New Paper" : `Generate ${questionCount}-Mark Test Paper`}
+          </Button>
+          {onLaunchLiveQuiz && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={selectedUnitIds.length === 0}
+              onClick={() =>
+                onLaunchLiveQuiz({
+                  title: paperTitle?.trim() && paperTitle !== "Assessment Test Paper" ? `${paperTitle.trim()} (Live)` : "Live Revision Quiz",
+                  unitIds: selectedUnitIds,
+                  questionCount: Math.min(40, Math.max(5, Math.min(questionCount, 20))),
+                })
+              }
+              className="border-violet-300 text-violet-700 hover:bg-violet-50 font-bold gap-2"
+            >
+              <Zap className="h-4 w-4" />
+              Create Live Quiz from Selected Units
+            </Button>
+          )}
+        </div>
       </Card>
 
       {/* Generated Paper Preview & Print Actions */}

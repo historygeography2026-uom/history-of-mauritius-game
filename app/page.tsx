@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Sparkles, ArrowLeft, Trophy, LogOut, Map, Clock, BookOpen, LogIn } from "lucide-react"
+import { Sparkles, ArrowLeft, Trophy, LogOut, Map, Clock, BookOpen, LogIn, Zap } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useSession, signOut } from "next-auth/react"
@@ -11,6 +11,7 @@ import { ProgressMap, clearStoredProgress } from "@/components/progress-map"
 import { DodoMascot } from "@/components/dodo-mascot"
 import { DodoIcon } from "@/components/ui/dodo-icon"
 import { ShareBar } from "@/components/share-bar"
+import { LivePresencePing } from "@/components/live/LivePresencePing"
 import { formatGradeShort, toStudentGradeNumber } from "@/lib/grades"
 
 export const dynamic = 'force-dynamic'
@@ -19,6 +20,7 @@ export default function SubjectSelection() {
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null)
   const [showProgressMap, setShowProgressMap] = useState(false)
   const [profile, setProfile] = useState<any>(null)
+  const [liveEnabled, setLiveEnabled] = useState(false)
   const [welcomeMessage, setWelcomeMessage] = useState("Let's learn about Mauritian History & Geography! 🌴")
   const router = useRouter()
   const { data: session } = useSession()
@@ -196,6 +198,7 @@ export default function SubjectSelection() {
 
   return (
     <div className="min-h-screen bg-transparent p-4 md:p-8">
+      <LivePresencePing onStatus={(d) => setLiveEnabled(d.enabled)} />
       <div className="mx-auto max-w-6xl relative z-10">
         <div className="flex justify-between items-center mb-8 gap-4 flex-wrap">
           <div className="flex flex-wrap gap-2">
@@ -223,6 +226,15 @@ export default function SubjectSelection() {
                 <span className="hidden sm:inline">Practice</span>
               </Button>
             </Link>
+            {liveEnabled && (
+              <Link href="/live">
+                <Button className="relative kid-btn bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs sm:text-sm md:text-base">
+                  <Zap className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
+                  <span className="hidden sm:inline">Live Quiz</span>
+                  <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+                </Button>
+              </Link>
+            )}
           </div>
 
           <div className="flex gap-2 items-center flex-wrap">

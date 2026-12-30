@@ -21,6 +21,7 @@ const PracticeAnalyticsDashboard = dynamic(() => import("@/components/admin/Prac
 const WrongAnswersDashboard = dynamic(() => import("@/components/admin/WrongAnswersDashboard"), { ssr: false })
 const PracticeImportModal = dynamic(() => import("@/components/admin/PracticeImportModal"), { ssr: false })
 const TestPaperGenerator = dynamic(() => import("@/components/admin/TestPaperGenerator"), { ssr: false })
+const LiveQuizAdminTab = dynamic(() => import("@/components/admin/LiveQuizAdminTab"), { ssr: false })
 
 // Import UI components from shadcn/ui for better control
 import { Input } from "@/components/ui/input"
@@ -147,6 +148,7 @@ export default function AdminPage() {
   const [questionToEdit, setQuestionToEdit] = useState<Question | null>(null)
   const [googleLoginError, setGoogleLoginError] = useState<string | undefined>(undefined)
   const [activeAdminTab, setActiveAdminTab] = useState<string>("game")
+  const [livePrefill, setLivePrefill] = useState<{ title?: string; unitIds?: number[]; questionCount?: number } | null>(null)
   const [showPracticeImport, setShowPracticeImport] = useState(false)
   const [exportingSql, setExportingSql] = useState(false)
   const [exportingExcel, setExportingExcel] = useState(false)
@@ -1439,6 +1441,7 @@ ${errorMessages}
             { id: "stats_practice", label: "Practice Stats", icon: "📊" },
             { id: "wrong_answers", label: "Wrong Answers", icon: "🔍" },
             { id: "test_paper", label: "Test Papers", icon: "📄" },
+            { id: "live_quiz", label: "Live Quiz", icon: "⚡" },
           ]}
           activeTab={activeAdminTab}
           onTabChange={setActiveAdminTab}
@@ -1484,7 +1487,17 @@ ${errorMessages}
         )}
         {activeAdminTab === "test_paper" && (
           <AdminTabErrorBoundary tabName="Test Paper Generator">
-            <TestPaperGenerator />
+            <TestPaperGenerator
+              onLaunchLiveQuiz={(prefill) => {
+                setLivePrefill(prefill)
+                setActiveAdminTab("live_quiz")
+              }}
+            />
+          </AdminTabErrorBoundary>
+        )}
+        {activeAdminTab === "live_quiz" && (
+          <AdminTabErrorBoundary tabName="Live Quiz">
+            <LiveQuizAdminTab prefill={livePrefill} onConsumePrefill={() => setLivePrefill(null)} />
           </AdminTabErrorBoundary>
         )}
 

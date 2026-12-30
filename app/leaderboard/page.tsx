@@ -10,9 +10,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   Trophy, ArrowLeft, Search, ArrowUpDown, ArrowUp, ArrowDown,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Star, Flame, Sparkles,
-  Layers, List, Calendar,
+  Layers, List, Calendar, Zap,
 } from "lucide-react"
 import { useSession } from "next-auth/react"
+import { LiveLeaderboardTab } from "@/components/live/LiveLeaderboardTab"
 
 export const dynamic = "force-dynamic"
 
@@ -72,10 +73,11 @@ export default function Leaderboard() {
   const [sortBy, setSortBy] = useState<SortField>("total_points")
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc")
   const [viewMode, setViewMode] = useState<ViewMode>("cumulated")
+  const [boardTab, setBoardTab] = useState<"game" | "live">("game")
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear())
   const [availableYears, setAvailableYears] = useState<number[]>([new Date().getFullYear()])
   const { data: session } = useSession()
-  const [encouragement] = useState(() => encouragements[Math.floor(Math.random() * encouragements.length)])
+  const [encouragement, setEncouragement] = useState(encouragements[0])
 
   // Debounce search input
   useEffect(() => {
@@ -102,8 +104,13 @@ export default function Leaderboard() {
   // Reset page on category, sort, view, or year change
   useEffect(() => { setPage(1) }, [selectedCategory, sortBy, sortOrder, viewMode, selectedYear])
 
-  // Fetch available years on mount
+  // Fetch available years on mount, pick client-side encouragement, & read optional ?tab=live param
   useEffect(() => {
+    setEncouragement(encouragements[Math.floor(Math.random() * encouragements.length)])
+    try {
+      const sp = new URLSearchParams(window.location.search)
+      if (sp.get("tab") === "live") setBoardTab("live")
+    } catch {}
     fetch("/api/leaderboard?availableYears=true")
       .then(r => r.json())
       .then(d => {
@@ -195,6 +202,40 @@ export default function Leaderboard() {
           <p className="text-base md:text-lg font-semibold text-amber-800">{encouragement}</p>
         </div>
 
+        {/* Game Mode vs Live Quiz Leaderboard Switcher */}
+        <div className="mb-6 flex justify-center">
+          <div className="inline-flex rounded-2xl border-2 border-violet-200 bg-white/95 p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setBoardTab("game")}
+              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold transition-all ${
+                boardTab === "game"
+                  ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <Trophy className="h-4 w-4" />
+              Game Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => setBoardTab("live")}
+              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold transition-all ${
+                boardTab === "live"
+                  ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <Zap className="h-4 w-4" />
+              Live Quizzes
+            </button>
+          </div>
+        </div>
+
+        {boardTab === "live" ? (
+          <LiveLeaderboardTab />
+        ) : (
+        <>
         {/* Category filters */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           {categories.map((cat) => (
@@ -597,6 +638,8 @@ export default function Leaderboard() {
             </Link>
           </div>
         </Card>
+        </>
+        )}
       </div>
     </div>
   )

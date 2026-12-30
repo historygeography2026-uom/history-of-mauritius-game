@@ -45,19 +45,21 @@ export async function middleware(request: NextRequest) {
       (referer && refererHostname === appHostname) || // Referer hostname matches
       (referer && refererHostname === requestHostname) // Referer hostname matches request
     
-    console.log("[CSRF Check]", {
-      method: request.method,
-      path: request.nextUrl.pathname,
-      origin,
-      originHostname,
-      referer,
-      refererHostname,
-      appUrl,
-      appHostname,
-      host,
-      requestHostname,
-      hasValidOrigin,
-    })
+    if (process.env.NODE_ENV === "development") {
+      console.log("[CSRF Check]", {
+        method: request.method,
+        path: request.nextUrl.pathname,
+        origin,
+        originHostname,
+        referer,
+        refererHostname,
+        appUrl,
+        appHostname,
+        host,
+        requestHostname,
+        hasValidOrigin,
+      })
+    }
     
     if (!hasValidOrigin) {
       console.warn(`[CSRF] Blocked request - Origin: ${origin}, Referer: ${referer}, Host: ${host}`)
@@ -89,6 +91,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/auth/") ||
     pathname.startsWith("/profile") ||
     pathname.startsWith("/history") ||
+    pathname.startsWith("/live/host") ||
     pathname === "/gs4" ||
     pathname.startsWith("/gs4/")
   if (isNoIndexRoute) {
