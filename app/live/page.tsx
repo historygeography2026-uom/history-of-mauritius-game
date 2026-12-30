@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react"
 import { motion } from "framer-motion"
 import { ArrowLeft, Calendar, Gift, Radio, Share2, Trophy, Users, Zap } from "lucide-react"
 import { SoundToggle } from "@/components/sound-toggle"
+import { DodoMascot } from "@/components/dodo-mascot"
 import { LivePresencePing } from "@/components/live/LivePresencePing"
 import { FORMAT_LABELS, formatMauritiusDateTime, type LiveFormat } from "@/lib/live/shared"
 import { SITE_URL } from "@/lib/seo"
@@ -175,48 +176,53 @@ export default function LiveHubPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-4 pt-4 sm:pt-6 space-y-6">
-        {/* Compact Hero + 6-digit PIN bar so public sessions below are immediately visible */}
+      <div className="mx-auto max-w-5xl px-4 pt-5 sm:pt-7 space-y-7">
+        {/* Balanced Hero + 6-digit PIN card (stylish yet keeps public sessions visible below) */}
         <motion.section
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-3xl border-2 border-violet-100 bg-white px-4 py-4 sm:px-6 sm:py-5 shadow-[0_10px_28px_-14px_rgba(109,91,255,0.25)]"
+          className="relative overflow-hidden rounded-[1.75rem] border-2 border-violet-100 bg-gradient-to-br from-white via-violet-50/40 to-amber-50/35 p-5 sm:p-6 shadow-[0_14px_36px_-16px_rgba(109,91,255,0.26)]"
         >
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="space-y-1 text-center md:text-left">
-              <div className="inline-flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-violet-700">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            {/* Left: Dodo + title + concise intro */}
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left">
+              <div className="shrink-0">
+                <DodoMascot mood="happy" size="sm" />
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-0.5 text-[11px] font-black uppercase tracking-widest text-violet-700">
                   <Zap className="h-3 w-3" />
-                  Live Quiz
+                  Live Quiz Arena
                 </span>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+                <h1 className="font-display text-2xl sm:text-4xl font-extrabold leading-tight text-slate-900">
                   Join a Live Quiz
                 </h1>
-              </div>
-              <p className="text-xs sm:text-sm font-semibold text-slate-500">
-                Play live History &amp; Geography quizzes with other students — join an open session below or enter a PIN.
-              </p>
-              {authStatus === "unauthenticated" && (
-                <p className="text-xs font-bold text-sky-800">
-                  Registered students can play:{" "}
-                  <Link href="/auth/login?redirectTo=/live" className="underline font-black text-sky-900">
-                    Log in
-                  </Link>{" "}
-                  or{" "}
-                  <Link href="/auth/sign-up" className="underline font-black text-sky-900">
-                    Sign up free
-                  </Link>
-                  .
+                <p className="max-w-md text-xs sm:text-sm font-semibold text-slate-500">
+                  Compete live in Mauritius History &amp; Geography — pick an open quiz below or enter a 6-digit PIN.
                 </p>
-              )}
+                {authStatus === "unauthenticated" && (
+                  <div className="inline-block pt-0.5">
+                    <span className="inline-block rounded-full bg-sky-50 px-3.5 py-1 text-xs font-bold text-sky-800 ring-1 ring-sky-200">
+                      Registered students can play:{" "}
+                      <Link href="/auth/login?redirectTo=/live" className="underline font-black text-sky-900">
+                        Log in
+                      </Link>{" "}
+                      or{" "}
+                      <Link href="/auth/sign-up" className="underline font-black text-sky-900">
+                        Sign up free
+                      </Link>
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Compact 6-box PIN input + inline Enter button */}
-            <div className="flex flex-col items-center md:items-end shrink-0">
-              <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400">
+            {/* Right: Inset 6-box PIN card */}
+            <div className="flex flex-col items-center rounded-2xl bg-white/95 px-4 py-3.5 ring-1 ring-violet-100 shadow-xs shrink-0">
+              <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">
                 Have a 6-digit PIN?
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <div className="flex justify-center gap-1.5">
                 {digits.map((d, i) => (
                   <input
                     key={i}
@@ -230,18 +236,18 @@ export default function LiveHubPage() {
                     onChange={(e) => handleDigit(i, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(i, e)}
                     aria-label={`PIN digit ${i + 1}`}
-                    className="h-10 w-9 sm:h-11 sm:w-10 rounded-xl border-2 border-violet-200 bg-violet-50/40 text-center font-display text-xl font-black text-slate-900 outline-none transition-all focus:border-violet-600 focus:bg-white focus:ring-2 focus:ring-violet-200"
+                    className="h-11 w-10 sm:h-12 sm:w-11 rounded-xl border-2 border-violet-200 bg-violet-50/40 text-center font-display text-xl sm:text-2xl font-black text-slate-900 outline-none transition-all focus:border-violet-600 focus:bg-white focus:ring-4 focus:ring-violet-200"
                   />
                 ))}
-                <button
-                  type="button"
-                  onClick={() => submitPin(digits.join(""))}
-                  className="ml-1 rounded-full bg-violet-600 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-[0_3px_0_#4c1d95] transition-transform active:translate-y-0.5 hover:bg-violet-700"
-                >
-                  Enter
-                </button>
               </div>
               {pinError && <p className="mt-1.5 text-xs font-bold text-rose-600">{pinError}</p>}
+              <button
+                type="button"
+                onClick={() => submitPin(digits.join(""))}
+                className="mt-3 w-full rounded-full bg-violet-600 px-6 py-2.5 text-xs sm:text-sm font-black text-white shadow-[0_4px_0_#4c1d95] transition-transform active:translate-y-0.5 hover:bg-violet-700"
+              >
+                Enter Quiz Room
+              </button>
             </div>
           </div>
         </motion.section>
