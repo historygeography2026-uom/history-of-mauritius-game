@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useState } from "react"
-import { signIn } from "next-auth/react"
+import { signIn, signOut } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -31,7 +31,13 @@ export default function LoginPage() {
   const [isAccountDisabled, setIsAccountDisabled] = useState(urlError === "AccountDisabled")
   const [showPendingApproval, setShowPendingApproval] = useState(registered === "pending" && urlError !== "AccountDisabled")
   const [error, setError] = useState<string | null>(
-    urlError === "AccountDisabled" ? DISABLED_MESSAGE : urlError ? "Sign in failed. Please try again." : null
+    urlError === "AccountDisabled"
+      ? DISABLED_MESSAGE
+      : urlError === "OAuthAccountNotLinked"
+        ? "Another account is currently signed in or already uses this email. Please try signing in again."
+        : urlError
+          ? "Sign in failed. Please try again."
+          : null
   )
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
@@ -76,9 +82,12 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      await signIn("google", {
-        callbackUrl: redirectTo,
-      })
+      await signOut({ redirect: false }).catch(() => {})
+      await signIn(
+        "google",
+        { callbackUrl: redirectTo },
+        { prompt: "select_account" }
+      )
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
       setIsLoading(false)

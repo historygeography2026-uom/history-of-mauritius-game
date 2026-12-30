@@ -2,8 +2,8 @@
 
 import type React from "react"
 
-import { useState } from "react"
-import { signIn } from "next-auth/react"
+import { useEffect, useState } from "react"
+import { signIn, signOut } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
@@ -21,11 +21,25 @@ export default function AdminLoginModal({ onClose, onLogin, initialError }: Admi
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
 
+  useEffect(() => {
+    if (initialError) {
+      setError(initialError)
+    }
+  }, [initialError])
+
   const handleGoogleLogin = async () => {
     setError("")
     setGoogleLoading(true)
     try {
-      await signIn("google", { callbackUrl: "/admin/google-auth" })
+      // Clear any existing NextAuth student session first so NextAuth does not
+      // reject the callback with OAuthAccountNotLinked when signing in as a
+      // different Google admin account in the same browser.
+      await signOut({ redirect: false }).catch(() => {})
+      await signIn(
+        "google",
+        { callbackUrl: "/admin/google-auth" },
+        { prompt: "select_account" }
+      )
     } catch {
       setError("Failed to initiate Google sign-in. Please try again.")
       setGoogleLoading(false)

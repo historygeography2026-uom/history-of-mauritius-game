@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useEffect, useState } from "react"
-import { signIn } from "next-auth/react"
+import { signIn, signOut } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -122,7 +122,12 @@ export default function SignUpPage() {
     setIsLoading(true)
     setError(null)
     try {
-      await signIn("google", { callbackUrl: "/profile?welcome=1" })
+      await signOut({ redirect: false }).catch(() => {})
+      await signIn(
+        "google",
+        { callbackUrl: "/profile?welcome=1" },
+        { prompt: "select_account" }
+      )
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "An error occurred")
       setIsLoading(false)

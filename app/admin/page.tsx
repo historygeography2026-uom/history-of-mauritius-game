@@ -211,7 +211,10 @@ export default function AdminPage() {
       }
 
       try {
-        const response = await fetch("/api/admin/login", { cache: "no-store" })
+        const response = await fetch("/api/admin/login", {
+          cache: "no-store",
+          credentials: "include",
+        })
 
         if (!response.ok) {
           resetAdminSession("Admin session expired. Please log in again.")

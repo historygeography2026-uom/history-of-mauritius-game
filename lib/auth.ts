@@ -81,7 +81,7 @@ function PostgresAdapter(client: any): Adapter {
       return result.rows[0] || null
     },
     getUserByEmail: async (email) => {
-      const result = await client.query('SELECT * FROM users WHERE email = $1', [email])
+      const result = await client.query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email])
       return result.rows[0] || null
     },
     getUserByAccount: async ({ providerAccountId, provider }) => {
@@ -243,6 +243,7 @@ export const authOptions: NextAuthOptions = {
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID || "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+      allowDangerousEmailAccountLinking: true,
     }),
   ],
 
@@ -261,7 +262,11 @@ export const authOptions: NextAuthOptions = {
 
   // Callbacks for session enrichment
   callbacks: {
-    async signIn({ user, account }: any) {
+    async signIn({ user, account, profile }: any) {
+      // Only permit Google account linking when Google confirms the email is verified.
+      if (account?.provider === "google" && profile && profile.email_verified === false) {
+        return false
+      }
       // Block Google sign-in for student accounts that are disabled or whose access date has expired.
       // Always allow configured Admin emails through OAuth so /admin/google-auth can never deadlock
       // even if that admin's student record is disabled or expired (student pages still check token.disabled).
